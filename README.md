@@ -3,8 +3,8 @@
 <h1>✨ 星落 Xingluo v2.0.0</h1>
 
 <p>
-  <strong>可爱、轻量、开源的 Android 9+ 原生视频与图文全能下载器</strong><br/>
-  <sub>原生纯 Java + OkHttp · 仅 4.45 MB（4.25 MiB）· 无广告 / 无追踪 / 本地 Cookie 隔离 · 有温度的小星伙伴</sub>
+  <strong>轻量、开源的 Android 9+ 原生全能视频与图文下载器</strong><br/>
+  <sub>原生纯 Java + OkHttp · 仅 4.45 MB（4.25 MiB）· 无广告 / 无追踪 / 本地 Cookie 沙盒 · 内置「小星」交互陪伴</sub>
 </p>
 
 <p>
@@ -32,42 +32,23 @@
 
 ---
 
-## 📸 界面与交互展示
+## 📸 界面与交互展示（适配移动端浏览）
 
-<table>
-  <tr>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-home.png" alt="星落首页与活体小星" width="200"/><br/>
-      <b>首页与活体小星</b><br/><sub>长按摸头 · 盯链提示 · 一键清粘贴</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-drawer.png" alt="星落工具箱抽屉" width="200"/><br/>
-      <b>星落工具箱抽屉</b><br/><sub>通行证 · 诊断 · 并发 · 插件 · 磁力</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-doctor.png" alt="网络与 VPN 诊断" width="200"/><br/>
-      <b>网络与 VPN 诊断</b><br/><sub>国内外并行探测 · 识别阻断与代理</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-collection.png" alt="16周热力图与收藏袋" width="200"/><br/>
-      <b>收藏袋与 16 周热力图</b><br/><sub>搜索/筛选 · 单条删除 · 体积分辨率</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/images/v2.0-taste-card.png" alt="星落活跃画像展开" width="200"/><br/>
-      <b>趣味偏好画像</b><br/><sub>24h 时段分布 · 常逛平台 · 高频 UP 主</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/images/v2.0-accounts.png" alt="账号通行证中心" width="200"/><br/>
-      <b>账号通行证中心</b><br/><sub>修复三方 Cookie 与 OAuth 弹窗登录</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/images/v2.0-settings.png" alt="小小偏好设置" width="200"/><br/>
-      <b>小小偏好与国产安装指南</b><br/><sub>画质/并发/图集过滤 · 零多余权限</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/v2.0-home.png" alt="星落首页与活体小星" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-drawer.png" alt="星落工具箱抽屉" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-doctor.png" alt="网络与 VPN 诊断" width="250"/>
+</p>
+<p align="center">
+  <img src="docs/images/v2.0-collection.png" alt="收藏袋与 16 周热力图" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-taste-card.png" alt="趣味偏好画像" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-accounts.png" alt="账号通行证中心" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-settings.png" alt="偏好设置与安装指南" width="250"/>
+</p>
+
+- **首页与交互伴侣**：支持长按摸头动效、输入焦点跟随与一键清空覆盖粘贴；
+- **工具箱抽屉 & 网络诊断**：集成账号通行证中心、国内外节点并行探测、并发设置、浏览器扩展联动与纯 Java 磁力/种子下载；
+- **收藏袋与 16 周热力图**：展示真实 `ffprobe` 级像素分辨率、文件体积、关键词搜索筛选，以及 24h 活跃偏好画像。
 
 ---
 

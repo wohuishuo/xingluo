@@ -3,8 +3,8 @@
 <h1>✨ Xingluo (星落) v2.0.0</h1>
 
 <p>
-  <strong>Cute, lightweight, open-source Android 9+ native video &amp; gallery downloader</strong><br/>
-  <sub>Pure Java + OkHttp · Only 4.45 MB (4.25 MiB) · Ad-free / Tracker-free / Local Cookie Sandbox · Living Mascot XiaoXing</sub>
+  <strong>Lightweight, Open-Source Android 9+ Native Media &amp; Network Downloader</strong><br/>
+  <sub>Pure Java + OkHttp · Only 4.45 MB (4.25 MiB) · Ad-free / Tracker-free / Local Cookie Sandbox · Living Companion UI</sub>
 </p>
 
 <p>
@@ -32,42 +32,23 @@
 
 ---
 
-## 📸 Screenshots
+## 📸 Screenshots (Responsive Desktop & Mobile Layout)
 
-<table>
-  <tr>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-home.png" alt="Home & Living XiaoXing" width="200"/><br/>
-      <b>Home &amp; Living Mascot</b><br/><sub>Head-pat hearts · Input gaze · Smart paste</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-drawer.png" alt="Toolkit Drawer" width="200"/><br/>
-      <b>Toolkit Drawer</b><br/><sub>Accounts · Doctor · Engine · Bridge · BT</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-doctor.png" alt="Network & VPN Doctor" width="200"/><br/>
-      <b>Network &amp; VPN Doctor</b><br/><sub>Parallel CN + Global latency &amp; block check</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/images/v2.0-collection.png" alt="Collection & 16-week Heatmap" width="200"/><br/>
-      <b>Bag &amp; 16-Week Heatmap</b><br/><sub>Search/filters · Item delete · File size/px</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/images/v2.0-taste-card.png" alt="Taste Card Insights" width="200"/><br/>
-      <b>Taste Card Insights</b><br/><sub>24h chart · Platform mix · Top creators</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/images/v2.0-accounts.png" alt="Account Pass Center" width="200"/><br/>
-      <b>Account Pass Center</b><br/><sub>Third-party Cookies &amp; OAuth popups fixed</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/images/v2.0-settings.png" alt="Preferences" width="200"/><br/>
-      <b>Preferences &amp; Guides</b><br/><sub>Quality · Concurrency · Pixiv filter · Zero bloat</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/v2.0-home.png" alt="Home &amp; Living Companion" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-drawer.png" alt="Toolkit Drawer" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-doctor.png" alt="Network &amp; VPN Doctor" width="250"/>
+</p>
+<p align="center">
+  <img src="docs/images/v2.0-collection.png" alt="Collection &amp; 16-week Heatmap" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-taste-card.png" alt="Taste Card Insights" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-accounts.png" alt="Account Pass Center" width="250"/>&nbsp;
+  <img src="docs/images/v2.0-settings.png" alt="Preferences" width="250"/>
+</p>
+
+- **Home & Companion UI**: Interactive feedback animations, gaze tracking on input focus, and one-tap clear/overwrite paste.
+- **Toolkit Drawer & Network Doctor**: Centralized cookie/OAuth sandbox, parallel CN + Global connectivity diagnostics, concurrency controls, mobile WebExtension bridge, and Pure-Java BitTorrent.
+- **Collection Bag & 16-Week Heatmap**: Pixel resolution & exact byte-size tracking, keyword search/filters, individual cleanup, and 24-hour usage insights.
 
 ---
 
