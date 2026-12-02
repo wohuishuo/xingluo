@@ -241,6 +241,7 @@ public final class GlobalMediaExtractor {
         }
 
         JSONObject bestAudio = selectBestYouTubeAudio(adaptiveAudio);
+        List<MediaBundle.MediaVariant> ytVariants = buildYouTubeVariants(progressive, adaptiveVideo, bestAudio, preferHevc);
         if (audioOnly) {
             if (bestAudio != null) {
                 return MediaBundle.builder(MediaBundle.Type.AUDIO)
@@ -248,6 +249,7 @@ public final class GlobalMediaExtractor {
                         .author(author)
                         .platform("YouTube")
                         .referer("https://www.youtube.com/")
+                        .variants(ytVariants)
                         .audioUrl(bestAudio.optString("url"))
                         .estimatedBytes(parseContentLength(bestAudio))
                         .watermarkFree(true)
@@ -260,6 +262,7 @@ public final class GlobalMediaExtractor {
                         .author(author)
                         .platform("YouTube")
                         .referer("https://www.youtube.com/")
+                        .variants(ytVariants)
                         .audioUrl(progFallback.optString("url"))
                         .estimatedBytes(parseContentLength(progFallback))
                         .watermarkFree(true)
@@ -282,6 +285,7 @@ public final class GlobalMediaExtractor {
                         .platform("YouTube")
                         .referer("https://www.youtube.com/")
                         .qualityOptions(qualityOptions)
+                        .variants(ytVariants)
                         .videoUrl(bestAdaptiveVid.optString("url"))
                         .audioUrl(bestAudio.optString("url"))
                         .estimatedBytes(est)
@@ -297,6 +301,7 @@ public final class GlobalMediaExtractor {
                     .platform("YouTube")
                     .referer("https://www.youtube.com/")
                     .qualityOptions(qualityOptions)
+                    .variants(ytVariants)
                     .videoUrl(bestProg.optString("url"))
                     .estimatedBytes(parseContentLength(bestProg))
                     .watermarkFree(true)
@@ -386,6 +391,60 @@ public final class GlobalMediaExtractor {
         return VideoQuality.better(cSize, cBitrate, bSize, bBitrate, preferred);
     }
 
+    private static List<MediaBundle.MediaVariant> buildYouTubeVariants(
+            List<JSONObject> progressive, List<JSONObject> adaptiveVideo, JSONObject bestAudio, boolean preferHevc) {
+        List<MediaBundle.MediaVariant> raw = new ArrayList<>();
+        String audioUrl = bestAudio != null ? bestAudio.optString("url", "") : "";
+        long audioBytes = bestAudio != null ? parseContentLength(bestAudio) : -1L;
+
+        for (int i = 0; i < adaptiveVideo.size(); i++) {
+            JSONObject fmt = adaptiveVideo.get(i);
+            String u = fmt.optString("url", "");
+            if (!LinkInput.isWebUrl(u) || !LinkInput.isWebUrl(audioUrl)) continue;
+            int w = fmt.optInt("width", 0);
+            int h = fmt.optInt("height", 0);
+            int q = VideoQuality.shortSide(w, h);
+            if (q <= 0) q = parseQualityLabelPx(fmt.optString("qualityLabel", ""));
+            String mime = fmt.optString("mimeType", "").toLowerCase(Locale.ROOT);
+            String codec = (mime.contains("hev1") || mime.contains("hvc1")) ? "HEVC"
+                    : mime.contains("av01") ? "AV1" : mime.contains("vp9") ? "VP9" : "H.264";
+            int fps = fmt.optInt("fps", 0);
+            long br = fmt.optLong("bitrate", fmt.optLong("averageBitrate", 0));
+            long sz = sumKnownBytes(parseContentLength(fmt), audioBytes);
+            String label = MediaBundle.formatQualityLabel(q, fps) + " · " + codec;
+            raw.add(new MediaBundle.MediaVariant(
+                    "yt_ad_" + i, label, w, h, q, codec, fps, br, sz,
+                    false, true, List.of(u), List.of(audioUrl), ""
+            ));
+        }
+
+        for (int i = 0; i < progressive.size(); i++) {
+            JSONObject fmt = progressive.get(i);
+            String u = fmt.optString("url", "");
+            if (!LinkInput.isWebUrl(u)) continue;
+            int w = fmt.optInt("width", 0);
+            int h = fmt.optInt("height", 0);
+            int q = VideoQuality.shortSide(w, h);
+            if (q <= 0) q = parseQualityLabelPx(fmt.optString("qualityLabel", ""));
+            int fps = fmt.optInt("fps", 0);
+            long br = fmt.optLong("bitrate", fmt.optLong("averageBitrate", 0));
+            String label = MediaBundle.formatQualityLabel(q, fps) + " · MP4";
+            raw.add(new MediaBundle.MediaVariant(
+                    "yt_pr_" + i, label, w, h, q, "H.264", fps, br, parseContentLength(fmt),
+                    false, true, List.of(u), List.of(), ""
+            ));
+        }
+
+        List<MediaBundle.MediaVariant> sorted = new ArrayList<>(MediaBundle.sortAndDedupVariants(raw, preferHevc));
+        if (LinkInput.isWebUrl(audioUrl)) {
+            sorted.add(new MediaBundle.MediaVariant(
+                    "yt_audio", "纯音频 · AAC", 0, 0, 0, "AAC", 0,
+                    bestAudio.optLong("bitrate", 0L), audioBytes, true, true, List.of(), List.of(audioUrl), ""
+            ));
+        }
+        return sorted;
+    }
+
     // =========================================================================
     // 2. X / Twitter (fxtwitter primary + syndication fallback)
     // =========================================================================
@@ -472,13 +531,15 @@ public final class GlobalMediaExtractor {
         JSONArray videos = media.optJSONArray("videos");
         if (videos != null && videos.length() > 0) {
             JSONObject firstVideo = videos.optJSONObject(0);
-            List<String> sortedUrls = sortTwitterVariants(firstVideo == null ? null : firstVideo.optJSONArray("variants"), preferredQuality);
+            JSONArray rawVars = firstVideo == null ? null : firstVideo.optJSONArray("variants");
+            List<String> sortedUrls = sortTwitterVariants(rawVars, preferredQuality);
             if (!sortedUrls.isEmpty()) {
                 return MediaBundle.builder(MediaBundle.Type.VIDEO)
                         .title(text)
                         .author(author)
                         .platform("X / Twitter")
                         .referer("https://x.com/")
+                        .variants(buildTwitterVariants(rawVars))
                         .videoUrls(sortedUrls)
                         .watermarkFree(true)
                         .build();
@@ -541,13 +602,15 @@ public final class GlobalMediaExtractor {
             String type = item.optString("type", "");
             if ("video".equals(type) || "animated_gif".equals(type)) {
                 JSONObject info = item.optJSONObject("video_info");
-                List<String> urls = sortTwitterVariants(info == null ? null : info.optJSONArray("variants"), preferredQuality);
+                JSONArray rawVars = info == null ? null : info.optJSONArray("variants");
+                List<String> urls = sortTwitterVariants(rawVars, preferredQuality);
                 if (!urls.isEmpty()) {
                     return MediaBundle.builder(MediaBundle.Type.VIDEO)
                             .title(text)
                             .author(author)
                             .platform("X / Twitter")
                             .referer("https://x.com/")
+                            .variants(buildTwitterVariants(rawVars))
                             .videoUrls(urls)
                             .watermarkFree(true)
                             .build();
@@ -609,6 +672,29 @@ public final class GlobalMediaExtractor {
         if (best != null) ordered.add(best.optString("url"));
         for (JSONObject v : mp4s) ordered.add(v.optString("url"));
         return new ArrayList<>(ordered);
+    }
+
+    private static List<MediaBundle.MediaVariant> buildTwitterVariants(JSONArray variants) {
+        if (variants == null || variants.length() == 0) return List.of();
+        List<MediaBundle.MediaVariant> raw = new ArrayList<>();
+        for (int i = 0; i < variants.length(); i++) {
+            JSONObject v = variants.optJSONObject(i);
+            if (v == null) continue;
+            String ct = v.optString("content_type", "");
+            String u = v.optString("url", "");
+            if (!LinkInput.isWebUrl(u)) continue;
+            if (!"video/mp4".equalsIgnoreCase(ct) && !u.toLowerCase(Locale.ROOT).contains(".mp4")) continue;
+            int w = v.optInt("width", 0);
+            int h = v.optInt("height", 0);
+            int q = VideoQuality.shortSide(w, h);
+            if (q <= 0) q = inferTwitterVariantHeight(u);
+            long br = v.optLong("bitrate", 0L);
+            raw.add(new MediaBundle.MediaVariant(
+                    "tw_" + i, MediaBundle.formatQualityLabel(q, 0) + " · MP4", w, h, q, "H.264", 0, br, -1L,
+                    false, true, List.of(u), List.of(), ""
+            ));
+        }
+        return MediaBundle.sortAndDedupVariants(raw, false);
     }
 
     private static int inferTwitterVariantHeight(String url) {
@@ -681,6 +767,7 @@ public final class GlobalMediaExtractor {
         String bestBitrateUrl = null;
         int bestSize = 0;
         long bestBr = -1;
+        List<MediaBundle.MediaVariant> ttVariants = new ArrayList<>();
         if (bitrateInfo != null) {
             for (int i = 0; i < bitrateInfo.length(); i++) {
                 JSONObject entry = bitrateInfo.optJSONObject(i);
@@ -692,6 +779,12 @@ public final class GlobalMediaExtractor {
                 int h = playAddrObj == null ? 0 : playAddrObj.optInt("Height", 0);
                 int size = VideoQuality.shortSide(w, h);
                 long br = entry.optLong("Bitrate", 0);
+                long sz = playAddrObj == null ? -1L : playAddrObj.optLong("DataSize", -1L);
+                String codec = entry.optInt("CodecType", 0) == 1 || entry.optString("GearName", "").contains("265") ? "HEVC" : "H.264";
+                ttVariants.add(new MediaBundle.MediaVariant(
+                        "tt_" + i, MediaBundle.formatQualityLabel(size, 0) + " · " + codec, w, h, size, codec, 0, br, sz > 0 ? sz : -1L,
+                        false, watermarkFree, List.of(candidate), List.of(), ""
+                ));
                 if (bestBitrateUrl == null || VideoQuality.better(size, br, bestSize, bestBr, preferredQuality)) {
                     bestBitrateUrl = candidate;
                     bestSize = size;
@@ -713,6 +806,7 @@ public final class GlobalMediaExtractor {
                 .platform("TikTok")
                 .referer("https://www.tiktok.com/")
                 .header("Referer", "https://www.tiktok.com/")
+                .variants(MediaBundle.sortAndDedupVariants(ttVariants, true))
                 .videoUrls(urls)
                 .watermarkFree(watermarkFree)
                 .build();
@@ -942,12 +1036,27 @@ public final class GlobalMediaExtractor {
             if (best != null) {
                 Set<String> urls = new LinkedHashSet<>();
                 urls.add(best.optString("url"));
-                for (JSONObject item : allProg) urls.add(item.optString("url"));
+                List<MediaBundle.MediaVariant> vimeoVariants = new ArrayList<>();
+                for (int i = 0; i < allProg.size(); i++) {
+                    JSONObject item = allProg.get(i);
+                    String u = item.optString("url");
+                    urls.add(u);
+                    int w = item.optInt("width", 0);
+                    int h = item.optInt("height", 0);
+                    int q = VideoQuality.shortSide(w, h);
+                    if (q <= 0) q = parseQualityLabelPx(item.optString("quality", ""));
+                    vimeoVariants.add(new MediaBundle.MediaVariant(
+                            "vm_" + i, MediaBundle.formatQualityLabel(q, item.optInt("fps", 0)) + " · MP4",
+                            w, h, q, "H.264", item.optInt("fps", 0), item.optLong("bitrate", 0L), -1L,
+                            false, true, List.of(u), List.of(), ""
+                    ));
+                }
                 return MediaBundle.builder(MediaBundle.Type.VIDEO)
                         .title(title)
                         .author(author)
                         .platform("Vimeo")
                         .referer("https://vimeo.com/")
+                        .variants(MediaBundle.sortAndDedupVariants(vimeoVariants, false))
                         .videoUrls(urls)
                         .watermarkFree(true)
                         .build();
@@ -1190,7 +1299,21 @@ public final class GlobalMediaExtractor {
         }
         try {
             MediaPlan plan = peerTubeSelect(data, pageUrl, preferredQuality);
-            return wrapMediaPlan(plan, "PeerTube");
+            MediaBundle base = wrapMediaPlan(plan, "PeerTube");
+            List<MediaBundle.MediaVariant> ptVariants = collectPeerTubeVariants(data);
+            if (!ptVariants.isEmpty()) {
+                return MediaBundle.builder(base.type)
+                        .title(base.title)
+                        .author(base.author)
+                        .platform(base.platform)
+                        .referer(base.referer)
+                        .variants(ptVariants)
+                        .videoUrls(base.videoUrls)
+                        .audioUrls(base.audioUrls)
+                        .watermarkFree(true)
+                        .build();
+            }
+            return base;
         } catch (IllegalArgumentException primaryError) {
             // HLS streamingPlaylists fallback when direct MP4 files are unavailable or downloadEnabled=false
             JSONArray playlists = data.optJSONArray("streamingPlaylists");
@@ -1318,6 +1441,38 @@ public final class GlobalMediaExtractor {
                 .audioUrls(plan.audioUrls)
                 .watermarkFree(true)
                 .build();
+    }
+
+    private static List<MediaBundle.MediaVariant> collectPeerTubeVariants(JSONObject data) {
+        List<MediaBundle.MediaVariant> raw = new ArrayList<>();
+        collectPeerTubeFileArray(data.optJSONArray("files"), raw, "pt_f");
+        JSONArray playlists = data.optJSONArray("streamingPlaylists");
+        if (playlists != null) {
+            for (int i = 0; i < playlists.length(); i++) {
+                JSONObject sp = playlists.optJSONObject(i);
+                if (sp != null) collectPeerTubeFileArray(sp.optJSONArray("files"), raw, "pt_sp" + i);
+            }
+        }
+        return MediaBundle.sortAndDedupVariants(raw, false);
+    }
+
+    private static void collectPeerTubeFileArray(JSONArray files, List<MediaBundle.MediaVariant> out, String prefix) {
+        if (files == null) return;
+        for (int i = 0; i < files.length(); i++) {
+            JSONObject f = files.optJSONObject(i);
+            if (f == null) continue;
+            String u = f.optString("fileDownloadUrl", f.optString("fileUrl", ""));
+            if (!LinkInput.isWebUrl(u)) continue;
+            JSONObject res = f.optJSONObject("resolution");
+            int q = res != null ? res.optInt("id", 0) : 0;
+            if (q <= 0 && res != null) q = parseQualityLabelPx(res.optString("label", ""));
+            long sz = f.optLong("size", -1L);
+            out.add(new MediaBundle.MediaVariant(
+                    prefix + "_" + i, MediaBundle.formatQualityLabel(q, f.optInt("fps", 0)) + " · MP4",
+                    0, q, q, "H.264", f.optInt("fps", 0), 0L, sz > 0 ? sz : -1L,
+                    false, true, List.of(u), List.of(), ""
+            ));
+        }
     }
 
     private static String extractPageTitle(String html) {

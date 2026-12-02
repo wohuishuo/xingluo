@@ -94,6 +94,12 @@ public class CnExtractorsTest {
         assertEquals(MediaBundle.Type.AUDIO, audioOnly.type);
         assertTrue(audioOnly.videoUrls.isEmpty());
         assertEquals("https://cdn.test/audio_hi.m4a", audioOnly.audioUrls.get(0));
+
+        // Verify full variant list (1080p HEVC, 1080p H.264, 720p H.264, pure audio)
+        assertTrue(hevc.variants.size() >= 4);
+        assertEquals(1080, hevc.variants.get(0).quality);
+        assertEquals("HEVC", hevc.variants.get(0).codec);
+        assertTrue(hevc.variants.get(hevc.variants.size() - 1).audioOnly);
     }
 
     @Test
@@ -269,6 +275,39 @@ public class CnExtractorsTest {
         assertEquals("https://aweme.snssdk.com/aweme/v1/play/?video_id=abc1080", bundle1080.videoUrls.get(0));
         assertEquals("旅拍达人", bundle1080.author);
         assertEquals(List.of("旅行"), bundle1080.tags);
+        assertEquals(2, bundle1080.variants.size());
+        assertEquals(1080, bundle1080.variants.get(0).quality);
+        assertEquals(720, bundle1080.variants.get(1).quality);
+
+        // Selecting 720p variant switches videoUrls cleanly
+        MediaBundle picked720 = bundle1080.withSelectedVariant(bundle1080.variants.get(1));
+        assertEquals("https://aweme.snssdk.com/aweme/v1/play/?video_id=abc720", picked720.videoUrls.get(0));
+    }
+
+    @Test
+    public void douyinGuest720pSynthesizesTry1080AndExtractsVariantsWithFpsAndSize() throws Exception {
+        JSONObject guest720 = new JSONObject("""
+            {
+              "aweme_detail": {
+                "desc": "访客720测试",
+                "video": {
+                  "play_addr": {
+                    "uri": "v0200fg10000test",
+                    "width": 720,
+                    "height": 1280,
+                    "data_size": 12345678,
+                    "url_list": ["https://www.iesdouyin.com/aweme/v1/play/?video_id=v0200fg10000test&ratio=720p&line=0"]
+                  }
+                }
+              }
+            }
+            """);
+        MediaBundle b = DouyinExtractor.parseAwemeJson(guest720, "https://www.douyin.com/video/999", 1080, true, false);
+        assertEquals(2, b.variants.size());
+        assertEquals("try_1080", b.variants.get(0).id);
+        assertTrue(b.variants.get(0).videoUrls.get(0).contains("ratio=1080p"));
+        assertEquals(720, b.variants.get(1).quality);
+        assertEquals(12345678L, b.variants.get(1).sizeBytes);
     }
 
     @Test

@@ -80,13 +80,14 @@ public final class SmokeInstrumentation extends Instrumentation {
                 require(s.get(t.id)==null,"deleted task still exists");
             });
             check("v2 engine and Pixiv preferences persist",()->{
-                Preferences p=new Preferences(target);p.maxConcurrentTasks(5);p.threadsPerTask(8);p.pixivMinPx(800);p.autoClipboard(false);
+                Preferences p=new Preferences(target);p.maxConcurrentTasks(5);p.threadsPerTask(8);p.pixivMinPx(800);p.autoClipboard(false);p.askQualityBeforeDownload(false);
                 Preferences restored=new Preferences(target);
                 require(restored.maxConcurrentTasks()==5,"concurrency lost");
                 require(restored.threadsPerTask()==8,"threads lost");
                 require(restored.pixivMinPx()==800,"pixivMinPx lost");
                 require(!restored.autoClipboard(),"autoClipboard lost");
-                p.maxConcurrentTasks(3);p.threadsPerTask(4);p.pixivMinPx(400);p.autoClipboard(true);
+                require(!restored.askQualityBeforeDownload(),"askQualityBeforeDownload lost");
+                p.maxConcurrentTasks(3);p.threadsPerTask(4);p.pixivMinPx(400);p.autoClipboard(true);p.askQualityBeforeDownload(true);
             });
             check("activity stats persist and compute 112-day heatmap",()->{
                 app.xingluo.video.stats.ActivityStats stats=new app.xingluo.video.stats.ActivityStats(target);

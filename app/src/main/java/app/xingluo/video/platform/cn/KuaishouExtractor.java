@@ -264,7 +264,8 @@ public final class KuaishouExtractor {
             }
         }
 
-        // 2. Watermark-free video selection
+        // 2. Watermark-free video selection & variants
+        List<MediaBundle.MediaVariant> variants = collectVideoVariants(photo, preferHevc);
         List<String> videoUrls = selectVideoUrls(photo, maxQuality, preferHevc);
         if (videoUrls.isEmpty()) {
             throw new IllegalArgumentException("快手作品未包含可用的无水印视频流");
@@ -277,6 +278,7 @@ public final class KuaishouExtractor {
                 .referer(pageUrl)
                 .headers(headers)
                 .watermarkFree(true)
+                .variants(variants)
                 .videoUrls(videoUrls)
                 .build();
     }
@@ -373,6 +375,54 @@ public final class KuaishouExtractor {
             }
         }
         return new ArrayList<>(urls);
+    }
+
+    private static List<MediaBundle.MediaVariant> collectVideoVariants(JSONObject photo, boolean preferHevc) {
+        List<MediaBundle.MediaVariant> raw = new ArrayList<>();
+        JSONObject manifest = photo.optJSONObject("manifest");
+        JSONArray sets = manifest != null ? manifest.optJSONArray("adaptationSet") : null;
+        if (sets != null) {
+            for (int i = 0; i < sets.length(); i++) {
+                JSONObject set = sets.optJSONObject(i);
+                JSONArray reps = set != null ? set.optJSONArray("representation") : null;
+                if (reps == null) continue;
+                for (int j = 0; j < reps.length(); j++) {
+                    JSONObject rep = reps.optJSONObject(j);
+                    if (rep == null) continue;
+                    LinkedHashSet<String> repUrls = new LinkedHashSet<>();
+                    String u = rep.optString("url", "").trim();
+                    if (LinkInput.isWebUrl(u)) repUrls.add(u);
+                    JSONArray backups = rep.optJSONArray("backupUrl");
+                    if (backups != null) {
+                        for (int k = 0; k < backups.length(); k++) {
+                            String b = backups.optString(k, "").trim();
+                            if (LinkInput.isWebUrl(b)) repUrls.add(b);
+                        }
+                    }
+                    if (repUrls.isEmpty()) continue;
+                    int w = rep.optInt("width", 0);
+                    int h = rep.optInt("height", 0);
+                    int q = VideoQuality.shortSide(w, h);
+                    long br = rep.optLong("bitrate", rep.optLong("maxBitrate", 0L));
+                    String codecs = rep.optString("codecs", "").toLowerCase(Locale.ROOT);
+                    String codec = (codecs.contains("hevc") || codecs.contains("h265") || codecs.contains("hev1") || codecs.contains("hvc1")) ? "HEVC" : "H.264";
+                    String label = MediaBundle.formatQualityLabel(q, 0) + " · " + codec;
+                    raw.add(new MediaBundle.MediaVariant(
+                            "ks_" + i + "_" + j, label, w, h, q, codec, 0, br, -1L, false, true,
+                            new ArrayList<>(repUrls), List.of(), ""
+                    ));
+                }
+            }
+        }
+        String h265 = photo.optString("photoH265Url", "").trim();
+        if (LinkInput.isWebUrl(h265)) {
+            raw.add(new MediaBundle.MediaVariant("ks_h265", "原画 · HEVC", 0, 0, 0, "HEVC", 0, 1L, -1L, false, true, List.of(h265), List.of(), ""));
+        }
+        String h264 = photo.optString("photoUrl", "").trim();
+        if (LinkInput.isWebUrl(h264)) {
+            raw.add(new MediaBundle.MediaVariant("ks_h264", "原画 · H.264", 0, 0, 0, "H.264", 0, 0L, -1L, false, true, List.of(h264), List.of(), ""));
+        }
+        return MediaBundle.sortAndDedupVariants(raw, preferHevc);
     }
 
     private static List<String> selectBestManifestUrls(JSONArray adaptationSets, int maxQuality, boolean preferHevc) {

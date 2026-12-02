@@ -59,6 +59,41 @@ public final class StarSheet {
         sheetBox.addView(header);
         gap(sheetBox, 14);
 
+        final float[] dragStartY = new float[1];
+        final int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        View.OnTouchListener dismissDrag = (v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN -> {
+                    dragStartY[0] = ev.getRawY();
+                    return false;
+                }
+                case MotionEvent.ACTION_MOVE -> {
+                    float dy = ev.getRawY() - dragStartY[0];
+                    if (dy > touchSlop) {
+                        float shift = Math.max(0f, dy - touchSlop);
+                        wrapper.setTranslationY(shift);
+                        wrapper.setAlpha(Math.max(0.45f, 1f - shift / dp(context, 300)));
+                        return true;
+                    }
+                }
+                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    float shift = wrapper.getTranslationY();
+                    if (shift > dp(context, 84)) {
+                        wrapper.animate().translationY(dp(context, 280)).alpha(0f).setDuration(160)
+                                .withEndAction(dialog::dismiss).start();
+                        return true;
+                    } else if (shift > 0f) {
+                        wrapper.animate().translationY(0f).alpha(1f).setDuration(180)
+                                .setInterpolator(new DecelerateInterpolator(1.5f)).start();
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        handle.setOnTouchListener(dismissDrag);
+        header.setOnTouchListener(dismissDrag);
+
         ScrollView scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
         content = column(context);
@@ -103,6 +138,7 @@ public final class StarSheet {
     }
 
     public void dismiss() { dialog.dismiss(); }
+    public void setOnDismissListener(Runnable r) { dialog.setOnDismissListener(d -> { if (r != null) r.run(); }); }
 
     public static final class Builder {
         private final StarSheet sheet;

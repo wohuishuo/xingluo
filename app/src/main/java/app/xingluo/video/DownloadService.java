@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.*;
 
 public final class DownloadService extends Service {
     public static final String ENQUEUE = "enqueue", CANCEL = "cancel", PAUSE = "pause", STOP_LIVE = "stop_live";
+    private static final Map<String, MediaBundle> PRE_RESOLVED = new ConcurrentHashMap<>();
 
     private volatile ExecutorService pool;
     private final Set<String> cancelled = ConcurrentHashMap.newKeySet();
@@ -42,6 +43,21 @@ public final class DownloadService extends Service {
                 .putExtra("direct", media)
                 .putExtra("referer", referer)
                 .putExtra("title", title);
+        startServiceCompat(c, i);
+    }
+
+    /** Submits an already-resolved MediaBundle (e.g. from QualityPickerSheet) so attempt 1 skips re-resolving. */
+    public static void submitResolved(Context c, String input, MediaBundle bundle) {
+        String key = UUID.randomUUID().toString();
+        if (bundle != null) {
+            if (PRE_RESOLVED.size() > 24) PRE_RESOLVED.clear();
+            PRE_RESOLVED.put(key, bundle);
+        }
+        Intent i = new Intent(c, DownloadService.class)
+                .setAction(ENQUEUE)
+                .putExtra("input", input)
+                .putExtra("bundleKey", bundle != null ? key : "")
+                .putExtra("title", bundle != null ? bundle.title : "");
         startServiceCompat(c, i);
     }
 
@@ -135,13 +151,17 @@ public final class DownloadService extends Service {
         task.direct = direct == null ? "" : direct;
         task.referer = Objects.toString(intent.getStringExtra("referer"), "");
         task.platform = task.input.equals("分享的视频") ? "分享导入" : LinkInput.platformName(task.input);
+        String bundleKey = Objects.toString(intent.getStringExtra("bundleKey"), "");
+        MediaBundle preResolved = bundleKey.isEmpty() ? null : PRE_RESOLVED.remove(bundleKey);
+        if (preResolved != null) applyBundleMetadata(task, preResolved);
         String title = intent.getStringExtra("title");
         if (title != null && !title.isBlank()) task.title = title;
         store.save(task);
         foreground(task);
         count.incrementAndGet();
+        final MediaBundle initialBundle = preResolved;
         pool.execute(() -> {
-            runTask(task);
+            runTask(task, initialBundle);
             if (count.decrementAndGet() == 0) {
                 new Handler(getMainLooper()).post(() -> {
                     if (count.get() == 0) {
@@ -154,7 +174,7 @@ public final class DownloadService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void runTask(TaskStore.Task task) {
+    private void runTask(TaskStore.Task task, MediaBundle initialBundle) {
         File dir = new File(getCacheDir(), "job-" + task.id);
         dir.mkdirs();
         File resumeDir = new File(getFilesDir(), "resume/" + safeResumeKey(task.input.isEmpty() ? task.id : task.input));
@@ -177,11 +197,17 @@ public final class DownloadService extends Service {
                 output = handleImportedUri(task, dir, cancel);
             } else {
                 preserveResumeOnError = prefs.autoResume();
+                final AtomicReference<MediaBundle> cachedFirst = new AtomicReference<>(initialBundle);
                 output = RetryPolicy.run(3, attempt -> {
                     Net.check(cancel);
-                    update(task, "resolving", attempt == 1 ? "正在智能识别链接与清晰度…" : "第 " + attempt + " / 3 次重试 · 重新获取最新地址（保留已下载分片）", -1);
+                    MediaBundle pre = attempt == 1 ? cachedFirst.getAndSet(null) : null;
+                    update(task, "resolving", pre != null
+                            ? "已选定清晰度，准备开始极速下载…"
+                            : (attempt == 1 ? "正在智能识别链接与清晰度…" : "第 " + attempt + " / 3 次重试 · 重新获取最新地址（保留已下载分片）"), -1);
                     MediaBundle bundle;
-                    if (attempt == 1 && !task.direct.isEmpty()) {
+                    if (pre != null) {
+                        bundle = pre;
+                    } else if (attempt == 1 && !task.direct.isEmpty()) {
                         bundle = MediaBundle.builder(MediaBundle.Type.VIDEO)
                                 .title(task.title)
                                 .platform(task.platform)

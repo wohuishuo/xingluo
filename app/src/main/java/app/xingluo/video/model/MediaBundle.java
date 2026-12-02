@@ -6,6 +6,54 @@ import java.util.*;
 public final class MediaBundle {
     public enum Type { VIDEO, AUDIO, GALLERY, LIVE, CLOUD_FILE, TORRENT }
 
+    public static final class MediaVariant {
+        public final String id;
+        public final String label;
+        public final int width;
+        public final int height;
+        public final int quality;
+        public final String codec;
+        public final int fps;
+        public final long bitrate;
+        public final long sizeBytes;
+        public final boolean audioOnly;
+        public final boolean watermarkFree;
+        public final List<String> videoUrls;
+        public final List<String> audioUrls;
+        public final String hlsUrl;
+
+        public MediaVariant(
+                String id,
+                String label,
+                int width,
+                int height,
+                int quality,
+                String codec,
+                int fps,
+                long bitrate,
+                long sizeBytes,
+                boolean audioOnly,
+                boolean watermarkFree,
+                List<String> videoUrls,
+                List<String> audioUrls,
+                String hlsUrl) {
+            this.id = id == null ? "" : id;
+            this.label = label == null ? "" : label;
+            this.width = Math.max(0, width);
+            this.height = Math.max(0, height);
+            this.quality = Math.max(0, quality);
+            this.codec = codec == null ? "" : codec;
+            this.fps = Math.max(0, fps);
+            this.bitrate = Math.max(0L, bitrate);
+            this.sizeBytes = sizeBytes;
+            this.audioOnly = audioOnly;
+            this.watermarkFree = watermarkFree;
+            this.videoUrls = videoUrls == null ? List.of() : List.copyOf(videoUrls);
+            this.audioUrls = audioUrls == null ? List.of() : List.copyOf(audioUrls);
+            this.hlsUrl = hlsUrl == null ? "" : hlsUrl;
+        }
+    }
+
     public static final class ImageItem {
         public final String url;
         public final List<String> backupUrls;
@@ -59,6 +107,7 @@ public final class MediaBundle {
     public final long estimatedBytes;
     public final boolean watermarkFree;
     public final List<Integer> qualityOptions;
+    public final List<MediaVariant> variants;
     public final List<String> videoUrls;
     public final List<String> audioUrls;
     public final String hlsUrl;
@@ -80,6 +129,7 @@ public final class MediaBundle {
         this.estimatedBytes = b.estimatedBytes;
         this.watermarkFree = b.watermarkFree;
         this.qualityOptions = List.copyOf(b.qualityOptions);
+        this.variants = List.copyOf(b.variants);
         this.videoUrls = List.copyOf(b.videoUrls);
         this.audioUrls = List.copyOf(b.audioUrls);
         this.hlsUrl = b.hlsUrl == null ? "" : b.hlsUrl;
@@ -93,6 +143,96 @@ public final class MediaBundle {
 
     public static Builder builder(Type type) { return new Builder(type); }
 
+    /** Returns a copy configured to download a user-selected MediaVariant while keeping metadata/headers intact. */
+    public MediaBundle withSelectedVariant(MediaVariant v) {
+        if (v == null) return this;
+        Type chosenType = v.audioOnly ? Type.AUDIO : (this.type == Type.LIVE ? Type.LIVE : Type.VIDEO);
+        Builder b = builder(chosenType)
+                .title(this.title)
+                .author(this.author)
+                .platform(this.platform)
+                .tags(this.tags)
+                .referer(this.referer)
+                .headers(this.headers)
+                .estimatedBytes(v.sizeBytes > 0 ? v.sizeBytes : this.estimatedBytes)
+                .watermarkFree(v.watermarkFree)
+                .qualityOptions(this.qualityOptions)
+                .variants(this.variants)
+                .subfolder(this.subfolder)
+                .extraInfo(this.extraInfo);
+        if (v.audioOnly) {
+            if (!v.audioUrls.isEmpty()) b.audioUrls(v.audioUrls);
+            else if (!v.videoUrls.isEmpty()) b.audioUrls(v.videoUrls);
+            else b.audioUrls(this.audioUrls);
+        } else {
+            b.videoUrls(v.videoUrls);
+            if (!v.audioUrls.isEmpty()) b.audioUrls(v.audioUrls);
+            else if (!this.audioUrls.isEmpty()) b.audioUrls(this.audioUrls);
+            if (!v.hlsUrl.isEmpty()) b.hlsUrl(v.hlsUrl);
+        }
+        return b.build();
+    }
+
+    public static String formatQualityLabel(int quality, int fps) {
+        if (quality <= 0) return "默认清晰度";
+        String base;
+        if (quality >= 4320) base = "8K";
+        else if (quality >= 2160) base = "4K";
+        else if (quality >= 1440) base = "2K";
+        else base = quality + "p";
+        return fps >= 50 ? (base + fps) : base;
+    }
+
+    /** Deduplicates stream variants by (audioOnly, quality, codec, fpsBucket) and sorts best-first. */
+    public static List<MediaVariant> sortAndDedupVariants(List<MediaVariant> raw, boolean preferHevc) {
+        if (raw == null || raw.isEmpty()) return List.of();
+        Map<String, MediaVariant> unique = new LinkedHashMap<>();
+        for (MediaVariant v : raw) {
+            if (v == null) continue;
+            int fpsBucket = v.fps >= 50 ? 60 : 30;
+            String key = v.audioOnly
+                    ? "AUDIO"
+                    : (v.quality + "|" + v.codec + "|" + fpsBucket);
+            MediaVariant existing = unique.get(key);
+            if (existing == null || isBetterVariantCandidate(v, existing)) {
+                unique.put(key, v);
+            }
+        }
+        List<MediaVariant> list = new ArrayList<>(unique.values());
+        list.sort((a, b) -> {
+            if (a.audioOnly != b.audioOnly) return a.audioOnly ? 1 : -1;
+            int qCmp = Integer.compare(b.quality, a.quality);
+            if (qCmp != 0) return qCmp;
+            int fpsCmp = Integer.compare(b.fps, a.fps);
+            if (fpsCmp != 0) return fpsCmp;
+            int cA = codecRank(a.codec, preferHevc);
+            int cB = codecRank(b.codec, preferHevc);
+            if (cA != cB) return Integer.compare(cB, cA);
+            return Long.compare(b.bitrate, a.bitrate);
+        });
+        return list;
+    }
+
+    private static boolean isBetterVariantCandidate(MediaVariant cand, MediaVariant cur) {
+        if (cand.bitrate != cur.bitrate) return cand.bitrate > cur.bitrate;
+        if (cand.sizeBytes != cur.sizeBytes) return cand.sizeBytes > cur.sizeBytes;
+        return cand.videoUrls.size() > cur.videoUrls.size();
+    }
+
+    private static int codecRank(String codec, boolean preferHevc) {
+        if (codec == null) return 0;
+        if (preferHevc) {
+            if ("HEVC".equals(codec)) return 3;
+            if ("H.264".equals(codec)) return 2;
+            if ("AV1".equals(codec)) return 1;
+        } else {
+            if ("H.264".equals(codec)) return 3;
+            if ("HEVC".equals(codec)) return 2;
+            if ("AV1".equals(codec)) return 1;
+        }
+        return 0;
+    }
+
     public static final class Builder {
         private final Type type;
         private String title = "星落媒体";
@@ -104,6 +244,7 @@ public final class MediaBundle {
         private long estimatedBytes = -1;
         private boolean watermarkFree = false;
         private final List<Integer> qualityOptions = new ArrayList<>();
+        private final List<MediaVariant> variants = new ArrayList<>();
         private final List<String> videoUrls = new ArrayList<>();
         private final List<String> audioUrls = new ArrayList<>();
         private String hlsUrl = "";
@@ -125,6 +266,8 @@ public final class MediaBundle {
         public Builder estimatedBytes(long v) { this.estimatedBytes = v; return this; }
         public Builder watermarkFree(boolean v) { this.watermarkFree = v; return this; }
         public Builder qualityOptions(Collection<Integer> v) { if (v != null) this.qualityOptions.addAll(v); return this; }
+        public Builder variants(Collection<MediaVariant> v) { if (v != null) this.variants.addAll(v); return this; }
+        public Builder addVariant(MediaVariant v) { if (v != null) this.variants.add(v); return this; }
         public Builder videoUrls(Collection<String> v) { if (v != null) this.videoUrls.addAll(v); return this; }
         public Builder videoUrl(String v) { if (v != null && !v.isBlank()) this.videoUrls.add(v); return this; }
         public Builder audioUrls(Collection<String> v) { if (v != null) this.audioUrls.addAll(v); return this; }

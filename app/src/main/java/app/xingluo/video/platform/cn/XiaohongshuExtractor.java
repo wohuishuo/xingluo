@@ -157,6 +157,7 @@ public final class XiaohongshuExtractor {
         String type = noteObj.optString("type", "").toLowerCase(Locale.ROOT);
         JSONObject video = noteObj.optJSONObject("video");
         if ("video".equals(type) || (video != null && video.has("media"))) {
+            List<MediaBundle.MediaVariant> variants = extractVideoVariants(video, preferHevc);
             List<String> videoUrls = extractVideoUrls(video, maxQuality, preferHevc);
             if (!videoUrls.isEmpty()) {
                 return MediaBundle.builder(MediaBundle.Type.VIDEO)
@@ -167,6 +168,7 @@ public final class XiaohongshuExtractor {
                         .referer(pageUrl)
                         .headers(headers)
                         .watermarkFree(true)
+                        .variants(variants)
                         .videoUrls(videoUrls)
                         .build();
             }
@@ -350,6 +352,49 @@ public final class XiaohongshuExtractor {
             }
         }
         return new ArrayList<>(urls);
+    }
+
+    private static List<MediaBundle.MediaVariant> extractVideoVariants(JSONObject video, boolean preferHevc) {
+        if (video == null) return List.of();
+        List<MediaBundle.MediaVariant> raw = new ArrayList<>();
+        JSONObject media = video.optJSONObject("media");
+        JSONObject stream = media != null ? media.optJSONObject("stream") : null;
+        if (stream != null) {
+            collectStreamVariants(stream.optJSONArray("h265"), "HEVC", raw);
+            collectStreamVariants(stream.optJSONArray("h264"), "H.264", raw);
+        }
+        JSONObject consumer = video.optJSONObject("consumer");
+        if (consumer != null) {
+            String originKey = consumer.optString("originVideoKey", "").trim();
+            if (!originKey.isEmpty()) {
+                String originUrl = VIDEO_CDN_HOST + (originKey.startsWith("/") ? originKey.substring(1) : originKey);
+                if (LinkInput.isWebUrl(originUrl)) {
+                    raw.add(new MediaBundle.MediaVariant("xhs_origin", "原画直链", 0, 0, 0, "", 0, 1L, -1L, false, true, List.of(originUrl), List.of(), ""));
+                }
+            }
+        }
+        return MediaBundle.sortAndDedupVariants(raw, preferHevc);
+    }
+
+    private static void collectStreamVariants(JSONArray streams, String codec, List<MediaBundle.MediaVariant> out) {
+        if (streams == null) return;
+        for (int i = 0; i < streams.length(); i++) {
+            JSONObject s = streams.optJSONObject(i);
+            if (s == null) continue;
+            LinkedHashSet<String> urls = new LinkedHashSet<>();
+            addStreamUrls(s, urls);
+            if (urls.isEmpty()) continue;
+            int w = s.optInt("width", 0);
+            int h = s.optInt("height", 0);
+            int q = VideoQuality.shortSide(w, h);
+            long br = s.optLong("videoBitrate", s.optLong("avgBitrate", 0L));
+            long sz = s.optLong("size", -1L);
+            String label = MediaBundle.formatQualityLabel(q, 0) + " · " + codec;
+            out.add(new MediaBundle.MediaVariant(
+                    "xhs_" + codec + "_" + i, label, w, h, q, codec, 0, br, sz > 0 ? sz : -1L, false, true,
+                    new ArrayList<>(urls), List.of(), ""
+            ));
+        }
     }
 
     private static JSONObject selectBestStream(JSONArray streams, int maxQuality) {

@@ -1,10 +1,10 @@
 <div align="center">
 
-<h1>✨ Xingluo (星落) v2.0.0</h1>
+<h1>✨ Xingluo (星落) v2.1.0</h1>
 
 <p>
-  <strong>Lightweight, Open-Source Android 9+ Native Media &amp; Network Downloader</strong><br/>
-  <sub>Pure Java + OkHttp · Only 4.45 MB (4.25 MiB) · Ad-free / Tracker-free / Local Cookie Sandbox · Living Companion UI</sub>
+  <strong>Cute, ultra-lightweight, open-source Android 9+ native video &amp; gallery downloader</strong><br/>
+  <sub>Pure Java + OkHttp + R8 Shrinking · Only 0.80 MB (837 KB) · Interactive Resolution Picker · Swipe Drawer</sub>
 </p>
 
 <p>
@@ -16,11 +16,11 @@
 </p>
 
 <p>
-  <a href="https://github.com/wohuishuo/xingluo/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.0-745B9C?style=flat-square" alt="Release v2.0.0"></a>
+  <a href="https://github.com/wohuishuo/xingluo/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.0-745B9C?style=flat-square" alt="Release v2.1.0"></a>
   <img src="https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B)-5B8C68?style=flat-square" alt="Android 9+">
-  <img src="https://img.shields.io/badge/APK-4.45%20MB-8B6FC2?style=flat-square" alt="APK 4.45 MB">
+  <img src="https://img.shields.io/badge/APK-0.80%20MB%20(837%20KB)-8B6FC2?style=flat-square" alt="APK 0.80 MB">
   <img src="https://img.shields.io/badge/Engine-Pure%20Java%20%2B%20OkHttp%204.12-6A5495?style=flat-square" alt="Pure Java + OkHttp">
-  <img src="https://img.shields.io/badge/Tests-84%2F84%20Passed-4E8B63?style=flat-square" alt="Unit Tests">
+  <img src="https://img.shields.io/badge/Tests-86%2F86%20Passed-4E8B63?style=flat-square" alt="Unit Tests">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-B59CE2?style=flat-square" alt="MIT License"></a>
 </p>
 
@@ -28,31 +28,37 @@
 
 ---
 
-> **v2.0.0 Milestone**: Evolving from the tiny v1.2.0 pocket tool into a full-featured **Android 9+ (`minSdk 28`, `targetSdk 35`) universal media downloader**—still under 4.5 MB with the exact same signing key for seamless upgrades over v1.x. Includes multi-thread Range segmentation, HLS/FLV live recording via Android `MediaMuxer`, Pixiv artist batch downloads with smart filtering, cloud drive & pure-Java BitTorrent support, mobile browser extension bridge, fixed in-app Cookie/OAuth login, Network/VPN Doctor, **Living XiaoXing** mascot interactions, and a **16-week Anki/GitHub-style activity heatmap**.
+> **v2.1.0 Polish & Size Breakthrough**: With R8 code/resource shrinking and removal of unused legacy raster assets, the signed **Android 9+ (`minSdk 28`, `targetSdk 35`)** APK dropped by 81% to just **0.80 MB (837 KB)** while keeping the same signing certificate for seamless upgrades over v1.x/v2.0. Features a brand-new **interactive resolution/format picker** (`QualityPickerSheet`), cookie-aware **Douyin 1080p+ multi-bitrate parsing**, **swipe-right-to-open toolkit drawer**, crisp vector icons, 768px XiaoXing WebP sprites, and clean **Markdown-free in-app release notes**.
 
 ---
 
 ## 📸 Screenshots (Responsive Desktop & Mobile Layout)
 
 <p align="center">
-  <img src="docs/images/v2.0-home.png" alt="Home &amp; Living Companion" width="250"/>&nbsp;
-  <img src="docs/images/v2.0-drawer.png" alt="Toolkit Drawer" width="250"/>&nbsp;
+  <img src="docs/images/v2.1-home.png" alt="v2.1 Home &amp; Living XiaoXing" width="250"/>&nbsp;
+  <img src="docs/images/v2.1-picker.png" alt="Resolution Picker Sheet" width="250"/>&nbsp;
+  <img src="docs/images/v2.1-drawer.png" alt="Swipe-to-Open Toolkit Drawer" width="250"/>&nbsp;
   <img src="docs/images/v2.0-doctor.png" alt="Network &amp; VPN Doctor" width="250"/>
 </p>
 <p align="center">
   <img src="docs/images/v2.0-collection.png" alt="Collection &amp; 16-week Heatmap" width="250"/>&nbsp;
   <img src="docs/images/v2.0-taste-card.png" alt="Taste Card Insights" width="250"/>&nbsp;
   <img src="docs/images/v2.0-accounts.png" alt="Account Pass Center" width="250"/>&nbsp;
-  <img src="docs/images/v2.0-settings.png" alt="Preferences" width="250"/>
+  <img src="docs/images/v2.0-settings.png" alt="Preferences &amp; Toggle" width="250"/>
 </p>
 
-- **Home & Companion UI**: Interactive feedback animations, gaze tracking on input focus, and one-tap clear/overwrite paste.
-- **Toolkit Drawer & Network Doctor**: Centralized cookie/OAuth sandbox, parallel CN + Global connectivity diagnostics, concurrency controls, mobile WebExtension bridge, and Pure-Java BitTorrent.
-- **Collection Bag & 16-Week Heatmap**: Pixel resolution & exact byte-size tracking, keyword search/filters, individual cleanup, and 24-hour usage insights.
+- **v2.1 Home & Interactive Resolution Picker**: Crisp 768px XiaoXing mascot, smart Paste & Resolve, and `QualityPickerSheet` listing every resolution, codec, fps, and estimated size before downloading.
+- **Swipe Drawer & Toolkit**: Swipe right from the left half to pull open the drawer cleanly; crisp redrawn vector icons, OAuth/cookie Account Pass Center, parallel CN + Global VPN Doctor, and Pure-Java BitTorrent.
+- **Collection Bag & 16-Week Heatmap**: Real resolution & byte-size metadata, keyword search/filters, and 24-hour usage insights.
 
 ---
 
-## ✨ What's New in v2.0.0
+## ✨ What's New in v2.1.0 & v2.0.0
+
+### Interactive Resolution Picker & Douyin 1080p+ Fix (v2.1.0)
+- **Pick Before Downloading (`QualityPickerSheet`)**: Instead of auto-downloading blindly, Xingluo resolves **all available video & audio variants** (4K / 1080p60 / 1080p / 720p / 480p / audio-only) showing actual dimensions, codec (`HEVC` / `H.264` / `AV1`), fps, and estimated size, then starts immediately from the pre-resolved bundle without re-fetching. (Toggleable in Preferences.)
+- **Douyin Cookie-Aware 1080p+ Fix**: Desktop web detail API & desktop SSR pages now run **before** mobile `iesdouyin` share fallback so your `www.douyin.com` login cookies unlock full `bit_rate[]` streams (`1080p HEVC/H.264`), alongside a guest `1080p · 原画尝试` fallback option.
+- **Swipe-to-Open Drawer & Crisp UI**: Swipe right anywhere on the left half of the screen (avoiding horizontal chip scrollers and text selection) to pull out `StarDrawer`; swipe down to dismiss sheets; re-engineered adaptive vector launcher icons & padding-aware crisp `Ui.Icon` strokes; rebuilt 768px mascot WebPs; clean Markdown-free updater notes; and **R8 shrinking down to `0.80 MB` (`837 KB`)**.
 
 ### Speed, Protocols & Multi-Platform Coverage
 - **1–5 Concurrent Tasks & 1–8 Thread Range Engine**: `SegmentedDownloader` powered by OkHttp 4.12 supports parallel byte-range chunks with `.part` resume checkpoints and real-time file size / resolution readout.
@@ -65,43 +71,41 @@
   - **Global & AI Share Pages**: YouTube, X/Twitter, TikTok, Reddit, Vimeo, Weibo, AcFun, PeerTube (MP4 + HLS), plus public Civitai, Runway, Luma, Jimeng, Kling, and Hailuo share links.
   - **Cloud Drives**: Quark, Baidu Netdisk (with share-code extraction), and Lanzou multi-thread acceleration.
 
-### UX Fixes, Companion & Diagnostics (Addressing [Issue #1](https://github.com/wohuishuo/xingluo/issues/1))
-- **Paste & Clipboard Fixes**: One-tap clear button `✕`, **"Paste New Link"** overwrite when input already contains text, and automatic clipboard link banner on returning home.
-- **Individual Card Deletion & Search**: Delete any collection item (record-only or record + local file) alongside keyword search and category chips.
-- **Fixed WebView Account Pass Center**: Supports third-party cookies and multi-window OAuth popups so Bilibili, Pixiv, Douyin, XHS, Quark, Baidu, and YouTube logins persist cleanly in your local device sandbox.
-- **Network & VPN Doctor**: When PeerTube, YouTube, Pixiv, or any host times out, tap **"Diagnose"** for a fast parallel CN + Global connectivity test explaining whether VPN/proxy, login cookies, or segmented retries are needed.
-- **Mobile Browser Companion**: Load the bundled MV3 extension (Firefox Android / Kiwi) or universal userscript `xingluo-bridge.user.js` (Via / X Browser / Lemur) from [browser-extension/](browser-extension/) to send links with one tap via `xingluo://download?url=...`.
-- **Living XiaoXing & 16-Week Heatmap**: Blinking mascot that turns toward your input box with live link hints, emits hearts on long-press head-pats, tracks collection streaks across 16 weeks, and unfolds a personal Taste Card.
+### UX Fixes, Gestures & Visual Polish (Addressing [Issue #1](https://github.com/wohuishuo/xingluo/issues/1) & Community Feedback)
+- **Full-Resolution Picker & Douyin 1080p+ Fix**: Douyin desktop web API + desktop SSR priority sends `www.douyin.com` login cookies first to unlock `1080p` / `2K` streams instead of capping at 720p mobile shares; all resolved qualities (resolution, codec, FPS, estimated size) appear in the interactive picker before downloading (no blind auto-download).
+- **Edge Swipe Drawer & Sheet Gestures**: Swipe right from the left side of the screen (while preserving text-selection drags in the input box) to smoothly pull open the side drawer; drag sheets down by their top handle to dismiss.
+- **Crisp Vector Icons & 768×768 Mascot**: Fixed `Ui.Icon` padding/stroke clipping, redesigned a crisp layered vector adaptive launcher icon (`ic_launcher_fg/bg/monochrome`), removed the unused legacy `mascot.png`, and upgraded XiaoXing sprites to sharp `768×768` WebPs.
+- **Readable Clean Release Notes & R8 Ultra-Compact APK**: Release descriptions are formatted without raw Markdown characters in `UpdateSheet`; R8 shrinking and resource trimming compact the release APK down to **0.80 MB (837 KB)** while keeping launch instant.
+- **Fixed WebView Account Pass Center, VPN Doctor & Companion**: Supports third-party cookies and multi-window OAuth popups, parallel CN + Global connectivity diagnostics, the bundled browser extension (`browser-extension/`), 16-week collection heatmap, and Taste Card.
 
 ---
 
 ## 📊 Honest Verification & Comparison
 
-| Dimension | Xingluo v2.0.0 | Seal / YTDLnis | NewPipe | Cobalt | gallery-dl |
+| Dimension | Xingluo v2.1.0 | Seal / YTDLnis | NewPipe | Cobalt | gallery-dl |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **APK Footprint** | **4.45 MB (Pure Java + OkHttp)** | ~50–90 MB (embedded Python/yt-dlp/FFmpeg) | ~10 MB | Web/API server | CLI via Termux |
+| **APK Footprint** | **0.80 MB / 837 KB (Java + R8)** | ~50–90 MB (embedded Python/yt-dlp/FFmpeg) | ~10 MB | Web/API server | CLI via Termux |
 | **Min Android** | **Android 9+ (API 28)** | Android 7+ | Android 5+ | Browser | Android Termux |
 | **Pixiv Artist Batch & CN Photo Albums** | **Built-in native** | Limited outside yt-dlp video focus | N/A | N/A | Very strong CLI, no mobile UI |
 | **VPN / Network Doctor** | **Built-in parallel probe** | Raw CLI logs | Basic error prompt | Server-side | CLI traceback |
 | **Heavy DRM / Edge Muxing** | Lightweight native scope | **Strongest** (full `yt-dlp`+`ffmpeg`) | Strong on YouTube | High server availability | N/A |
 
-### What Was Verified for v2.0.0
+### What Was Verified for v2.1.0
 - **Live Android 16 Emulator (`emulator-5560`)**:
-  - Clean upgrade over `v1.2.0` (matching cert SHA-256 `a1c38981a0945d9e0904b37d314797750d6237c450a19087ed4587bdf6c64d67`), `SmokeInstrumentation` (16/16 checks `OK`).
-  - Live Douyin video downloaded & decoded cleanly with `ffmpeg`: `4,076,253` bytes (`h264 720×1280` + `aac`, `19.74s`).
-  - Live Bilibili short-link video downloaded & decoded cleanly with `ffmpeg`: `5,930,435` bytes (`hevc 852×480` + `aac`, `62.08s`).
-  - Network Doctor live probe verified under emulator Wi-Fi (`3/3` CN nodes OK `2045–2865 ms`, `2/4` Global nodes OK — accurately flagging YouTube/Pixiv timeout/block).
-- **84 / 84 Unit Tests**: Full pass on all download engines, HLS AES-128, `TsToMp4Muxer`, `Bencode`/`TorrentMeta`/`TorrentDownloader`, extractors, `ImageFilter`, `NetworkDoctor`, `UpdateChecker`, and `ActivityStats` against real fixtures and a local `MiniHttpServer`.
+  - Clean upgrade over `v2.0.0` (matching V3 cert SHA-256 `a1c38981a0945d9e0904b37d314797750d6237c450a19087ed4587bdf6c64d67`), `SmokeInstrumentation` (`16/16` checks `OK`).
+  - Verified left-to-right swipe-to-open drawer gesture, crisp `768×768` mascot and sharp vector toolbar/drawer icons (`v2.1-home.png`, `v2.1-drawer.png`).
+  - Verified `QualityPickerSheet` triggered by `xingluo://download?url=https://b23.tv/y7xiWGg` displaying all 7 selectable variants without blind auto-downloading (`v2.1-picker.png`), and completing a full `5,930,435`-byte MP4 download under R8 release mode with zero runtime exceptions.
+- **86 / 86 Unit Tests + Lint**: Zero errors across extractors (including Douyin `www.douyin.com` cookie priority & `bit_rate[]` multi-variant extraction), HLS AES-128, `TsToMp4Muxer`, BitTorrent/magnet, `UpdateChecker.formatNotesForApp(...)`, `ImageFilter`, `NetworkDoctor`, and `ActivityStats`.
 
 ---
 
 ## 🛠️ Build from Source
 
-Requires **JDK 17+** and **Android SDK (`compileSdk 35`, `minSdk 28`)**:
+Requires **JDK 17+** and **Android SDK (`compileSdk 37`, `buildToolsVersion '37.0.0'`, `minSdk 28`)**:
 
 ```bash
 ./gradlew :app:testDebugUnitTest
-./gradlew :app:lintDebug :app:assembleDebug
+./gradlew :app:lintDebug :app:assembleRelease
 ```
 
-See [docs/release-2.0.0.md](docs/release-2.0.0.md) for full release notes and [docs/OPEN_SOURCE_REFERENCES.md](docs/OPEN_SOURCE_REFERENCES.md) for clean-room credits. MIT Licensed.
+See [docs/release-2.1.0.md](docs/release-2.1.0.md) for full release notes and [docs/OPEN_SOURCE_REFERENCES.md](docs/OPEN_SOURCE_REFERENCES.md) for clean-room credits. MIT Licensed.

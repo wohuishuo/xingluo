@@ -45,11 +45,15 @@ public final class Ui {
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             canvas.save();
-            float scale = Math.min(getWidth(), getHeight()) / 24f;
-            canvas.translate((getWidth() - scale * 24) / 2, (getHeight() - scale * 24) / 2);
+            int pl = getPaddingLeft(), pt = getPaddingTop(), pr = getPaddingRight(), pb = getPaddingBottom();
+            float availW = Math.max(1f, getWidth() - pl - pr);
+            float availH = Math.max(1f, getHeight() - pt - pb);
+            float scale = Math.min(availW, availH) / 24f;
+            canvas.translate(pl + (availW - scale * 24f) / 2f, pt + (availH - scale * 24f) / 2f);
             canvas.scale(scale, scale);
             p.setColor(color);
-            p.setStrokeWidth(1.7f);
+            p.setFlags(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
+            p.setStrokeWidth(1.85f);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);

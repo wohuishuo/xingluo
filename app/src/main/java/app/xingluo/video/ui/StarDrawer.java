@@ -20,6 +20,7 @@ public final class StarDrawer {
     private final LinearLayout panel;
     private final XiaoXingCompanionView peekMascot;
     private final TextView statsSubtitle;
+    private final int panelWidth;
     private boolean open = false;
 
     public StarDrawer(Context c, java.util.function.Consumer<Action> onAction) {
@@ -71,6 +72,7 @@ public final class StarDrawer {
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
 
         int width = Math.min(dp(c, 308), (int) (c.getResources().getDisplayMetrics().widthPixels * 0.82f));
+        this.panelWidth = width;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START);
         overlay.addView(panel, lp);
         panel.setTranslationX(-width);
@@ -78,10 +80,10 @@ public final class StarDrawer {
 
     public FrameLayout view() { return overlay; }
     public boolean isOpen() { return open; }
+    public int drawerWidth() { return panelWidth; }
 
     public void open(Context c) {
-        Preferences p = new Preferences(c);
-        statsSubtitle.setText("v2.0.0 · " + p.threadsPerTask() + "线程 / " + p.maxConcurrentTasks() + "并发 · 好感 " + p.mascotAffection());
+        refreshSubtitle(c);
         open = true;
         overlay.setVisibility(View.VISIBLE);
         if (StarMotion.enabled(c)) {
@@ -94,16 +96,58 @@ public final class StarDrawer {
     }
 
     public void close() {
-        if (!open) return;
+        if (!open && overlay.getVisibility() != View.VISIBLE) return;
         open = false;
-        int width = panel.getWidth() > 0 ? panel.getWidth() : dp(overlay.getContext(), 308);
+        int width = panel.getWidth() > 0 ? panel.getWidth() : panelWidth;
         if (StarMotion.enabled(overlay.getContext())) {
             overlay.animate().alpha(0f).setDuration(180).withEndAction(() -> overlay.setVisibility(View.GONE)).start();
-            panel.animate().translationX(-width).setDuration(200).start();
+            panel.animate().translationX(-width).setDuration(200).setInterpolator(new DecelerateInterpolator(1.4f)).start();
         } else {
             overlay.setVisibility(View.GONE);
             panel.setTranslationX(-width);
         }
+    }
+
+    public void beginDrag(Context c) {
+        refreshSubtitle(c);
+        overlay.animate().cancel();
+        panel.animate().cancel();
+        overlay.setVisibility(View.VISIBLE);
+    }
+
+    public void dragTo(float progress01) {
+        float p = Math.max(0f, Math.min(1f, progress01));
+        int width = panel.getWidth() > 0 ? panel.getWidth() : panelWidth;
+        panel.setTranslationX(-width * (1f - p));
+        overlay.setAlpha(p);
+    }
+
+    public float currentProgress() {
+        int width = panel.getWidth() > 0 ? panel.getWidth() : panelWidth;
+        if (width <= 0) return open ? 1f : 0f;
+        return Math.max(0f, Math.min(1f, 1f + panel.getTranslationX() / width));
+    }
+
+    public void endDrag(float velocityPxPerSec) {
+        boolean shouldOpen = velocityPxPerSec > 420f || (velocityPxPerSec >= -350f && currentProgress() > 0.36f);
+        if (shouldOpen) {
+            open(overlay.getContext());
+        } else {
+            open = false;
+            int width = panel.getWidth() > 0 ? panel.getWidth() : panelWidth;
+            if (StarMotion.enabled(overlay.getContext())) {
+                overlay.animate().alpha(0f).setDuration(170).withEndAction(() -> overlay.setVisibility(View.GONE)).start();
+                panel.animate().translationX(-width).setDuration(190).setInterpolator(new DecelerateInterpolator(1.5f)).start();
+            } else {
+                overlay.setVisibility(View.GONE);
+                panel.setTranslationX(-width);
+            }
+        }
+    }
+
+    private void refreshSubtitle(Context c) {
+        Preferences p = new Preferences(c);
+        statsSubtitle.setText("v2.1.0 · " + p.threadsPerTask() + "线程 / " + p.maxConcurrentTasks() + "并发 · 好感 " + p.mascotAffection());
     }
 
     private void item(LinearLayout parent, Context c, String title, String desc, String iconName, Runnable action) {

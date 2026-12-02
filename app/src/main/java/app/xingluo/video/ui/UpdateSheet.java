@@ -84,12 +84,16 @@ public final class UpdateSheet {
             card.addView(text(c, "安装包大小：" + DownloadService.bytes(res.assetSizeBytes)
                     + (res.fromCommunityMirror ? "（社区镜像加速）" : "（GitHub 直连）"), 11, MUTED, false));
         }
-        if (!res.releaseNotes.isEmpty()) {
+        String formattedNotes = UpdateChecker.formatNotesForApp(res.releaseNotes);
+        if (!formattedNotes.isEmpty()) {
             gap(card, 8);
-            String snippet = res.releaseNotes.length() > 380 ? res.releaseNotes.substring(0, 380) + "…" : res.releaseNotes;
+            String snippet = formattedNotes.length() > 900 ? formattedNotes.substring(0, 900) + "…" : formattedNotes;
+            ScrollView notesScroll = new ScrollView(c);
+            notesScroll.setVerticalScrollBarEnabled(false);
             TextView notes = text(c, snippet, 11, INK, false);
-            notes.setLineSpacing(dp(c, 3), 1f);
-            card.addView(notes);
+            notes.setLineSpacing(dp(c, 4), 1f);
+            notesScroll.addView(notes, new ScrollView.LayoutParams(-1, -2));
+            card.addView(notesScroll, new LinearLayout.LayoutParams(-1, -2));
         }
         body.addView(card);
         gap(body, 12);

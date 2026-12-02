@@ -406,8 +406,44 @@ public final class BilibiliExtractor {
 
         JSONObject dash = data.optJSONObject("dash");
         if (dash != null) {
+            int durationSec = Math.max(0, dash.optInt("duration", data.optInt("timelength", 0) / 1000));
             JSONObject audioTrack = selectBestAudioTrack(dash);
             List<String> audioCandidates = audioTrack != null ? extractTrackUrls(audioTrack) : List.of();
+            long audioBw = audioTrack != null ? audioTrack.optLong("bandwidth", 0L) : 0L;
+            long audioEstBytes = (durationSec > 0 && audioBw > 0) ? (audioBw * durationSec) / 8L : -1L;
+
+            List<MediaBundle.MediaVariant> variants = new ArrayList<>();
+            JSONArray videoArr = dash.optJSONArray("video");
+            if (videoArr != null) {
+                for (int i = 0; i < videoArr.length(); i++) {
+                    JSONObject o = videoArr.optJSONObject(i);
+                    if (o == null) continue;
+                    List<String> urls = extractTrackUrls(o);
+                    if (urls.isEmpty()) continue;
+                    int w = o.optInt("width", 0);
+                    int h = o.optInt("height", 0);
+                    int idQ = qnToHeight(o.optInt("id", 0));
+                    int q = Math.max(VideoQuality.shortSide(w, h), idQ);
+                    String rawCodec = o.optString("codecs", "").toLowerCase(Locale.ROOT);
+                    String codec = (rawCodec.startsWith("hev1") || rawCodec.startsWith("hvc1")) ? "HEVC"
+                            : rawCodec.startsWith("av01") ? "AV1" : "H.264";
+                    int fps = parseFps(o.optString("frameRate", o.optString("frame_rate", "")));
+                    long bw = o.optLong("bandwidth", 0L);
+                    long estBytes = (durationSec > 0 && bw > 0) ? ((bw + audioBw) * durationSec) / 8L : -1L;
+                    String label = MediaBundle.formatQualityLabel(q, fps) + " · " + codec;
+                    variants.add(new MediaBundle.MediaVariant(
+                            "bili_" + o.optInt("id", i) + "_" + codec, label, w, h, q, codec, fps, bw, estBytes,
+                            false, true, urls, audioCandidates, ""
+                    ));
+                }
+            }
+            List<MediaBundle.MediaVariant> sortedVariants = new ArrayList<>(MediaBundle.sortAndDedupVariants(variants, preferHevc));
+            if (!audioCandidates.isEmpty()) {
+                sortedVariants.add(new MediaBundle.MediaVariant(
+                        "bili_audio", "纯音频 · AAC", 0, 0, 0, "AAC", 0, audioBw, audioEstBytes,
+                        true, true, List.of(), audioCandidates, ""
+                ));
+            }
 
             if (audioOnly) {
                 if (audioCandidates.isEmpty()) {
@@ -420,8 +456,10 @@ public final class BilibiliExtractor {
                         .tags(tags)
                         .referer(referer)
                         .headers(reqHeaders)
+                        .estimatedBytes(audioEstBytes)
                         .watermarkFree(true)
                         .qualityOptions(qualities)
+                        .variants(sortedVariants)
                         .audioUrls(audioCandidates)
                         .build();
             }
@@ -429,6 +467,8 @@ public final class BilibiliExtractor {
             JSONObject videoTrack = selectBestVideoTrack(dash.optJSONArray("video"), maxQuality, preferHevc);
             if (videoTrack != null) {
                 List<String> videoCandidates = extractTrackUrls(videoTrack);
+                long bw = videoTrack.optLong("bandwidth", 0L);
+                long bestEst = (durationSec > 0 && bw > 0) ? ((bw + audioBw) * durationSec) / 8L : -1L;
                 if (!videoCandidates.isEmpty()) {
                     return MediaBundle.builder(MediaBundle.Type.VIDEO)
                             .title(title)
@@ -437,8 +477,10 @@ public final class BilibiliExtractor {
                             .tags(tags)
                             .referer(referer)
                             .headers(reqHeaders)
+                            .estimatedBytes(bestEst)
                             .watermarkFree(true)
                             .qualityOptions(qualities)
+                            .variants(sortedVariants)
                             .videoUrls(videoCandidates)
                             .audioUrls(audioCandidates)
                             .build();
@@ -453,6 +495,15 @@ public final class BilibiliExtractor {
                 List<String> candidates = extractTrackUrls(d);
                 candidates.removeIf(u -> u.toLowerCase(Locale.ROOT).contains(".flv"));
                 if (!candidates.isEmpty()) {
+                    long dSize = d.optLong("size", -1L);
+                    int curQ = qnToHeight(data.optInt("quality", 0));
+                    List<MediaBundle.MediaVariant> durlVariants = List.of(
+                            new MediaBundle.MediaVariant(
+                                    "bili_durl", MediaBundle.formatQualityLabel(curQ, 0) + " · MP4",
+                                    0, curQ, curQ, "MP4", 0, 0L, dSize > 0 ? dSize : -1L,
+                                    false, true, candidates, List.of(), ""
+                            )
+                    );
                     MediaBundle.Builder b = MediaBundle.builder(audioOnly ? MediaBundle.Type.AUDIO : MediaBundle.Type.VIDEO)
                             .title(title)
                             .author(author)
@@ -460,8 +511,10 @@ public final class BilibiliExtractor {
                             .tags(tags)
                             .referer(referer)
                             .headers(reqHeaders)
+                            .estimatedBytes(dSize > 0 ? dSize : -1L)
                             .watermarkFree(true)
-                            .qualityOptions(qualities);
+                            .qualityOptions(qualities)
+                            .variants(durlVariants);
                     if (audioOnly) b.audioUrls(candidates);
                     else b.videoUrls(candidates);
                     return b.build();
@@ -712,6 +765,29 @@ public final class BilibiliExtractor {
             }
         } catch (Exception ignored) {
             Net.check(cancel);
+        }
+    }
+
+    private static int qnToHeight(int qn) {
+        return switch (qn) {
+            case 127 -> 4320;
+            case 126, 125, 120 -> 2160;
+            case 116, 112, 80 -> 1080;
+            case 74, 64 -> 720;
+            case 32 -> 480;
+            case 16 -> 360;
+            default -> 0;
+        };
+    }
+
+    private static int parseFps(String raw) {
+        if (raw == null || raw.isBlank()) return 0;
+        try {
+            int dot = raw.indexOf('.');
+            String head = dot > 0 ? raw.substring(0, dot) : raw;
+            return Integer.parseInt(head.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
         }
     }
 

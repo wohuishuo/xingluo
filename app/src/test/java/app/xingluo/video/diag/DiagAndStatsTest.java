@@ -61,6 +61,28 @@ public class DiagAndStatsTest {
     }
 
     @Test
+    public void updateCheckerFormatNotesStripsMarkdownCleanly() {
+        String raw = """
+                # 星落 v2.1.0 更新日志
+                ---
+                > **轻量升级**：[发布页](https://github.com/wohuishuo/xingluo)
+                ### 1. 清晰度自选
+                - **全部分辨率**：解析 `1080p`、`4K` 列表
+                * 左侧手势：向右滑动打开抽屉
+                """;
+        String clean = UpdateChecker.formatNotesForApp(raw);
+        assertFalse(clean.contains("#"));
+        assertFalse(clean.contains("**"));
+        assertFalse(clean.contains("`"));
+        assertFalse(clean.contains("---"));
+        assertFalse(clean.contains("[发布页]("));
+        assertTrue(clean.contains("【星落 v2.1.0 更新日志】"));
+        assertTrue(clean.contains("【1. 清晰度自选】"));
+        assertTrue(clean.contains("• 全部分辨率：解析 1080p、4K 列表"));
+        assertTrue(clean.contains("• 左侧手势：向右滑动打开抽屉"));
+    }
+
+    @Test
     public void networkDoctorClassifiesNeedVpn() {
         NetworkDoctor.DiagnosisReport report = NetworkDoctor.classify(
                 true, false, 3, 0, List.of(),

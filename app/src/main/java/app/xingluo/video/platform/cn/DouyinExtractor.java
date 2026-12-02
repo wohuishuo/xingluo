@@ -76,39 +76,122 @@ public final class DouyinExtractor {
         boolean isNoteHint = resolved.contains("/note/") || resolved.contains("/slides/")
                 || normalized.contains("/note/") || normalized.contains("/slides/");
 
-        // 1. Fetch resolved page HTML (mobile share pages often expose _ROUTER_DATA / RENDER_DATA directly)
+        MediaBundle best = null;
+        if (itemId != null && !isNoteHint) {
+            // 1. Desktop web detail API first: attaches www.douyin.com login cookies & returns full bit_rate[] (1080p/2K/4K).
+            try {
+                HttpClient.HttpResult detailResp = HttpClient.get(
+                        "https://www.douyin.com/aweme/v1/web/aweme/detail/?aweme_id=" + itemId
+                                + "&aid=6383&device_platform=webapp&channel=channel_pc_web&pc_client_type=1&version_code=190500&version_name=19.5.0",
+                        desktopHeaders("https://www.douyin.com/video/" + itemId),
+                        cancel
+                );
+                best = pickRicherBundle(best, parseAwemeJson(new JSONObject(detailResp.body), "https://www.douyin.com/video/" + itemId, maxQuality, preferHevc, audioOnly), preferHevc);
+                if (hasFullHdOrMultiple(best)) return best;
+            } catch (Exception ignored) {
+                Net.check(cancel);
+            }
+
+            // 2. Desktop video page SSR (with www.douyin.com cookies)
+            try {
+                HttpClient.HttpResult deskResp = HttpClient.get(
+                        "https://www.douyin.com/video/" + itemId,
+                        desktopHeaders(DEFAULT_REFERER),
+                        cancel
+                );
+                best = pickRicherBundle(best, parseHtml(deskResp.body, deskResp.finalUrl, maxQuality, preferHevc, audioOnly), preferHevc);
+                if (hasFullHdOrMultiple(best)) return best;
+            } catch (Exception ignored) {
+                Net.check(cancel);
+            }
+        }
+
+        // 3. Resolved page HTML (mobile share pages often expose _ROUTER_DATA / RENDER_DATA or photo notes directly)
         try {
             HttpClient.HttpResult pageResp = HttpClient.get(resolved, mobileHeaders(DEFAULT_REFERER), cancel);
-            return parseHtml(pageResp.body, pageResp.finalUrl, maxQuality, preferHevc, audioOnly);
+            best = pickRicherBundle(best, parseHtml(pageResp.body, pageResp.finalUrl, maxQuality, preferHevc, audioOnly), preferHevc);
+            if (isNoteHint || hasFullHdOrMultiple(best)) return best;
         } catch (Exception ignored) {
             Net.check(cancel);
         }
 
         if (itemId != null) {
-            // 2. Try iesdouyin mobile share page
+            // 4. Mobile iesdouyin share page fallback
             String shareType = isNoteHint ? "note" : "video";
             String shareUrl = "https://www.iesdouyin.com/share/" + shareType + "/" + itemId + "/";
             try {
                 HttpClient.HttpResult shareResp = HttpClient.get(shareUrl, mobileHeaders(resolved), cancel);
-                return parseHtml(shareResp.body, shareResp.finalUrl, maxQuality, preferHevc, audioOnly);
-            } catch (Exception ignored) {
-                Net.check(cancel);
-            }
-
-            // 3. Fallback: public web detail API
-            try {
-                HttpClient.HttpResult detailResp = HttpClient.get(
-                        "https://www.douyin.com/aweme/v1/web/aweme/detail/?aweme_id=" + itemId,
-                        desktopHeaders(DEFAULT_REFERER),
-                        cancel
-                );
-                return parseAwemeJson(new JSONObject(detailResp.body), resolved, maxQuality, preferHevc, audioOnly);
+                best = pickRicherBundle(best, parseHtml(shareResp.body, shareResp.finalUrl, maxQuality, preferHevc, audioOnly), preferHevc);
             } catch (Exception ignored) {
                 Net.check(cancel);
             }
         }
 
+        if (best != null) return best;
         throw new IllegalArgumentException("抖音暂未返回媒体数据。请点网页识别，完成验证或播放后再试。");
+    }
+
+    private static boolean hasFullHdOrMultiple(MediaBundle b) {
+        if (b == null) return false;
+        if (b.type == MediaBundle.Type.GALLERY) return !b.images.isEmpty();
+        int verifiedMax = 0;
+        int realCount = 0;
+        for (MediaBundle.MediaVariant v : b.variants) {
+            if (!v.audioOnly && !"try_1080".equals(v.id)) {
+                realCount++;
+                verifiedMax = Math.max(verifiedMax, v.quality);
+            }
+        }
+        return verifiedMax >= 1080 || realCount >= 2;
+    }
+
+    private static MediaBundle pickRicherBundle(MediaBundle current, MediaBundle candidate, boolean preferHevc) {
+        if (candidate == null) return current;
+        if (current == null) return candidate;
+        if (candidate.type == MediaBundle.Type.GALLERY && current.type != MediaBundle.Type.GALLERY) return candidate;
+        if (current.type == MediaBundle.Type.GALLERY && candidate.type != MediaBundle.Type.GALLERY) return current;
+        int curScore = maxVerifiedQuality(current) * 100 + countVerifiedVariants(current);
+        int candScore = maxVerifiedQuality(candidate) * 100 + countVerifiedVariants(candidate);
+        MediaBundle primary = candScore >= curScore ? candidate : current;
+        MediaBundle secondary = primary == candidate ? current : candidate;
+        if (primary.variants.isEmpty() || secondary.variants.isEmpty()) return primary;
+        List<MediaBundle.MediaVariant> combined = new ArrayList<>(primary.variants);
+        combined.addAll(secondary.variants);
+        List<MediaBundle.MediaVariant> merged = MediaBundle.sortAndDedupVariants(combined, preferHevc);
+        LinkedHashSet<Integer> qSet = new LinkedHashSet<>(primary.qualityOptions);
+        qSet.addAll(secondary.qualityOptions);
+        List<Integer> qList = new ArrayList<>(qSet);
+        qList.sort(Collections.reverseOrder());
+        return MediaBundle.builder(primary.type)
+                .title(primary.title)
+                .author(!primary.author.isEmpty() ? primary.author : secondary.author)
+                .platform(PLATFORM)
+                .tags(!primary.tags.isEmpty() ? primary.tags : secondary.tags)
+                .referer(primary.referer)
+                .headers(primary.headers)
+                .estimatedBytes(primary.estimatedBytes)
+                .watermarkFree(primary.watermarkFree)
+                .qualityOptions(qList)
+                .variants(merged)
+                .videoUrls(primary.videoUrls)
+                .audioUrls(!primary.audioUrls.isEmpty() ? primary.audioUrls : secondary.audioUrls)
+                .build();
+    }
+
+    private static int maxVerifiedQuality(MediaBundle b) {
+        int q = 0;
+        for (MediaBundle.MediaVariant v : b.variants) {
+            if (!v.audioOnly && !"try_1080".equals(v.id)) q = Math.max(q, v.quality);
+        }
+        return q;
+    }
+
+    private static int countVerifiedVariants(MediaBundle b) {
+        int c = 0;
+        for (MediaBundle.MediaVariant v : b.variants) {
+            if (!v.audioOnly && !"try_1080".equals(v.id)) c++;
+        }
+        return c;
     }
 
     private static MediaBundle extractLive(String url, boolean preferHevc, Net.Cancellation cancel) throws Exception {
@@ -228,8 +311,23 @@ public final class DouyinExtractor {
 
         JSONObject video = item.optJSONObject("video");
         if (video != null) {
-            List<String> videoUrls = selectVideoUrls(video, maxQuality, preferHevc);
-            if (!videoUrls.isEmpty()) {
+            List<MediaBundle.MediaVariant> variants = collectVideoVariants(video, preferHevc);
+            MediaBundle.MediaVariant chosen = selectBestVariant(variants, maxQuality, preferHevc);
+            if (chosen != null && !chosen.videoUrls.isEmpty()) {
+                List<MediaBundle.MediaVariant> allVariants = new ArrayList<>(variants);
+                if (!musicUrls.isEmpty()) {
+                    allVariants.add(new MediaBundle.MediaVariant(
+                            "audio_only", "纯音频 · 背景音乐", 0, 0, 0, "AAC", 0, 0L, -1L, true, true,
+                            List.of(), musicUrls, ""
+                    ));
+                }
+                LinkedHashSet<Integer> qOpts = new LinkedHashSet<>();
+                for (MediaBundle.MediaVariant v : allVariants) {
+                    if (!v.audioOnly && v.quality > 0) qOpts.add(v.quality);
+                }
+                List<Integer> qList = new ArrayList<>(qOpts);
+                qList.sort(Collections.reverseOrder());
+
                 MediaBundle.Builder builder = MediaBundle.builder(MediaBundle.Type.VIDEO)
                         .title(title)
                         .author(author)
@@ -237,8 +335,11 @@ public final class DouyinExtractor {
                         .tags(tags)
                         .referer(pageUrl)
                         .headers(headers)
+                        .estimatedBytes(chosen.sizeBytes)
                         .watermarkFree(true)
-                        .videoUrls(videoUrls);
+                        .qualityOptions(qList)
+                        .variants(allVariants)
+                        .videoUrls(chosen.videoUrls);
                 if (!musicUrls.isEmpty()) builder.audioUrls(musicUrls);
                 return builder.build();
             }
@@ -440,57 +541,121 @@ public final class DouyinExtractor {
         }
     }
 
-    private static List<String> selectVideoUrls(JSONObject video, int preferred, boolean preferHevc) {
-        List<String> bestUrls = List.of();
-        int bestSize = 0;
-        long bestBitrate = -1;
-        boolean bestIsHevc = false;
+    private static List<MediaBundle.MediaVariant> collectVideoVariants(JSONObject video, boolean preferHevc) {
+        List<MediaBundle.MediaVariant> raw = new ArrayList<>();
+        String playUri = "";
+        int baseW = video.optInt("width", 0);
+        int baseH = video.optInt("height", 0);
 
         JSONArray rates = video.optJSONArray("bit_rate");
         if (rates != null) {
             for (int i = 0; i < rates.length(); i++) {
                 JSONObject rate = rates.optJSONObject(i);
                 if (rate == null) continue;
-                JSONObject addr = rate.optJSONObject("play_addr");
-                if (addr == null) addr = rate.optJSONObject("playAddr");
-                if (addr == null) continue;
-                List<String> urls = extractAddrUrls(addr);
-                if (urls.isEmpty()) continue;
-
-                int size = VideoQuality.shortSide(addr.optInt("width", rate.optInt("width")),
-                        addr.optInt("height", rate.optInt("height")));
+                int fps = Math.max(0, rate.optInt("FPS", rate.optInt("fps", 0)));
                 long bitrate = rate.optLong("bit_rate", 0L);
-                boolean isHevc = rate.optInt("is_h265", rate.optInt("is_bytevc1", 0)) == 1;
+                long dataSize = rate.optLong("data_size", 0L);
+                String gear = rate.optString("gear_name", "").toLowerCase(Locale.ROOT);
+                boolean rateHevc = rate.optInt("is_h265", rate.optInt("is_bytevc1", 0)) == 1
+                        || gear.contains("265") || gear.contains("bytevc1");
 
-                if (bestUrls.isEmpty() || isBetterStream(size, bitrate, isHevc, bestSize, bestBitrate, bestIsHevc, preferred, preferHevc)) {
-                    bestUrls = urls;
-                    bestSize = size;
-                    bestBitrate = bitrate;
-                    bestIsHevc = isHevc;
+                for (String addrKey : new String[]{"play_addr", "playAddr", "play_addr_265", "play_addr_bytevc1", "play_addr_h264"}) {
+                    JSONObject addr = rate.optJSONObject(addrKey);
+                    if (addr == null) continue;
+                    List<String> urls = extractAddrUrls(addr);
+                    if (urls.isEmpty()) continue;
+                    if (playUri.isEmpty()) {
+                        String u = addr.optString("uri", "").trim();
+                        if (!u.isEmpty() && !u.startsWith("http")) playUri = u;
+                    }
+                    int w = addr.optInt("width", rate.optInt("width", baseW));
+                    int h = addr.optInt("height", rate.optInt("height", baseH));
+                    int q = Math.max(VideoQuality.shortSide(w, h), inferQualityFromGear(gear));
+                    long sz = addr.optLong("data_size", dataSize);
+                    boolean isHevc = rateHevc || addrKey.contains("265") || addrKey.contains("bytevc1");
+                    String codec = addrKey.contains("h264") ? "H.264" : (isHevc ? "HEVC" : "H.264");
+                    String label = MediaBundle.formatQualityLabel(q, fps) + " · " + codec;
+                    raw.add(new MediaBundle.MediaVariant(
+                            "br_" + i + "_" + addrKey, label, w, h, q, codec, fps, bitrate, sz > 0 ? sz : -1L,
+                            false, true, urls, List.of(), ""
+                    ));
                 }
             }
         }
 
-        for (String key : new String[]{"play_addr", "playAddr", "download_addr", "downloadAddr"}) {
+        for (String key : new String[]{"play_addr_265", "play_addr_h264", "play_addr", "playAddr", "download_addr", "downloadAddr"}) {
             JSONObject addr = video.optJSONObject(key);
             if (addr == null) continue;
             List<String> urls = extractAddrUrls(addr);
             if (urls.isEmpty()) continue;
+            if (playUri.isEmpty()) {
+                String u = addr.optString("uri", "").trim();
+                if (!u.isEmpty() && !u.startsWith("http")) playUri = u;
+            }
             int w = addr.optInt("width", 0);
             int h = addr.optInt("height", 0);
             if (w <= 0 || h <= 0) {
-                w = video.optInt("width", 0);
-                h = video.optInt("height", 0);
+                w = baseW;
+                h = baseH;
             }
-            int size = VideoQuality.shortSide(w, h);
-            if (bestUrls.isEmpty() || (size > 0 && VideoQuality.better(size, 0L, bestSize, bestBitrate, preferred))) {
-                bestUrls = urls;
-                bestSize = size;
-                bestBitrate = 0L;
-                bestIsHevc = false;
+            int q = VideoQuality.shortSide(w, h);
+            long sz = addr.optLong("data_size", -1L);
+            String codec = key.contains("265") ? "HEVC" : (key.contains("h264") ? "H.264" : "");
+            String label = MediaBundle.formatQualityLabel(q, 0) + (codec.isEmpty() ? "" : " · " + codec);
+            raw.add(new MediaBundle.MediaVariant(
+                    key, label, w, h, q, codec, 0, 0L, sz > 0 ? sz : -1L,
+                    false, true, urls, List.of(), ""
+            ));
+        }
+
+        List<MediaBundle.MediaVariant> sorted = new ArrayList<>(MediaBundle.sortAndDedupVariants(raw, preferHevc));
+
+        // If mobile/guest payload returned <=720p only, offer an explicit 1080p ratio attempt using video_id / ratio rewrite
+        int maxQ = 0;
+        for (MediaBundle.MediaVariant v : sorted) maxQ = Math.max(maxQ, v.quality);
+        if (!sorted.isEmpty() && maxQ < 1080) {
+            LinkedHashSet<String> try1080Urls = new LinkedHashSet<>();
+            if (!playUri.isEmpty()) {
+                try1080Urls.add("https://aweme.snssdk.com/aweme/v1/play/?video_id=" + playUri + "&ratio=1080p&line=0");
+                try1080Urls.add("https://www.iesdouyin.com/aweme/v1/play/?video_id=" + playUri + "&ratio=1080p&line=0");
+            }
+            for (String u : sorted.get(0).videoUrls) {
+                if (u.contains("ratio=")) {
+                    try1080Urls.add(u.replaceAll("ratio=[^&]+", "ratio=1080p"));
+                }
+            }
+            if (!try1080Urls.isEmpty()) {
+                sorted.add(0, new MediaBundle.MediaVariant(
+                        "try_1080", "1080p · 原画尝试", 0, 0, 1080, "", 0, 0L, -1L,
+                        false, true, new ArrayList<>(try1080Urls), List.of(), ""
+                ));
             }
         }
-        return bestUrls;
+        return sorted;
+    }
+
+    private static MediaBundle.MediaVariant selectBestVariant(List<MediaBundle.MediaVariant> variants, int preferred, boolean preferHevc) {
+        MediaBundle.MediaVariant best = null;
+        for (MediaBundle.MediaVariant v : variants) {
+            if (v.audioOnly || "try_1080".equals(v.id)) continue;
+            if (best == null || isBetterStream(v.quality, v.bitrate, "HEVC".equals(v.codec),
+                    best.quality, best.bitrate, "HEVC".equals(best.codec), preferred, preferHevc)) {
+                best = v;
+            }
+        }
+        if (best == null && !variants.isEmpty()) best = variants.get(0);
+        return best;
+    }
+
+    private static int inferQualityFromGear(String gear) {
+        if (gear == null || gear.isEmpty()) return 0;
+        if (gear.contains("2160") || gear.contains("4k")) return 2160;
+        if (gear.contains("1440") || gear.contains("2k")) return 1440;
+        if (gear.contains("1080")) return 1080;
+        if (gear.contains("720")) return 720;
+        if (gear.contains("540")) return 540;
+        if (gear.contains("480")) return 480;
+        return 0;
     }
 
     private static boolean isBetterStream(int size, long bitrate, boolean isHevc,

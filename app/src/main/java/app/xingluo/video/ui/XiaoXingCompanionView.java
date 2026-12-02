@@ -213,7 +213,7 @@ public final class XiaoXingCompanionView extends FrameLayout {
             String[] pool = {
                     hour >= 23 || hour < 5 ? "夜深啦，小星陪你把最后几个视频收好 ✦" : "今天也要把喜欢的瞬间收藏好呀 ✦",
                     "长按我可以摸摸头哦～",
-                    "试试点左上角菜单，能看网络诊断和 16 周热力图！",
+                    "向右轻滑屏幕或点左上角菜单，都能打开工具箱哦～",
                     "遇到不能下载的网页，可以在内置浏览器登录再试试！"
             };
             listener.onSpeech(pool[rng.nextInt(pool.length)], false);

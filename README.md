@@ -1,10 +1,10 @@
 <div align="center">
 
-<h1>✨ 星落 Xingluo v2.0.0</h1>
+<h1>✨ 星落 Xingluo v2.1.0</h1>
 
 <p>
-  <strong>轻量、开源的 Android 9+ 原生全能视频与图文下载器</strong><br/>
-  <sub>原生纯 Java + OkHttp · 仅 4.45 MB（4.25 MiB）· 无广告 / 无追踪 / 本地 Cookie 沙盒 · 内置「小星」交互陪伴</sub>
+  <strong>可爱、超轻量、开源的 Android 9+ 原生视频与图文全能下载器</strong><br/>
+  <sub>原生纯 Java + OkHttp + R8 瘦身 · 仅 0.80 MB（837 KB）· 全分辨率自选 / 左滑抽屉 · 无广告无追踪</sub>
 </p>
 
 <p>
@@ -16,11 +16,11 @@
 </p>
 
 <p>
-  <a href="https://github.com/wohuishuo/xingluo/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.0-745B9C?style=flat-square" alt="Release v2.0.0"></a>
+  <a href="https://github.com/wohuishuo/xingluo/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.0-745B9C?style=flat-square" alt="Release v2.1.0"></a>
   <img src="https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B)-5B8C68?style=flat-square" alt="Android 9+">
-  <img src="https://img.shields.io/badge/APK-4.45%20MB-8B6FC2?style=flat-square" alt="APK 4.45 MB">
+  <img src="https://img.shields.io/badge/APK-0.80%20MB%20(837%20KB)-8B6FC2?style=flat-square" alt="APK 0.80 MB">
   <img src="https://img.shields.io/badge/Engine-Pure%20Java%20%2B%20OkHttp%204.12-6A5495?style=flat-square" alt="Pure Java + OkHttp">
-  <img src="https://img.shields.io/badge/Tests-84%2F84%20Passed-4E8B63?style=flat-square" alt="Unit Tests">
+  <img src="https://img.shields.io/badge/Tests-86%2F86%20Passed-4E8B63?style=flat-square" alt="Unit Tests">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-B59CE2?style=flat-square" alt="MIT License"></a>
 </p>
 
@@ -28,31 +28,42 @@
 
 ---
 
-> **v2.0.0 里程碑**：从 v1.2.0 轻量化工具全面进化为 **Android 9+（`minSdk 28`, `targetSdk 35`）全能下载器**。保留了不到 4.5 MB 的轻量体积与同一把签名密钥（支持从 v1.x 直接覆盖升级），重构多线程引擎、直播录制、Pixiv 画师批抓与过滤、网盘解析、纯 Java 磁力/种子、手机浏览器插件联动、内置网页登录修复、网络/VPN 诊断，以及会眨眼会互动的 **「活体小星」** 与 **16 周收藏热力图**。
+> **v2.1.0 轻量极速打磨版**：启用 R8 代码与资源瘦身并移除冗余大图，将 **Android 9+（`minSdk 28`, `targetSdk 35`）** 安装包从 4.45 MB 一举压缩到 **0.80 MB（837 KB）**，保留同一把签名密钥可直接覆盖升级。全新加入 **下载前全清晰度/格式自选弹窗**、**抖音 1080p+ 登录态优先与多码率列表解析**、**左侧向右轻滑拉出工具箱抽屉**、**高清矢量自适应图标与 768px 小星表情**，以及 **原生去 Markdown 更新日志排版**。
 
 ---
 
 ## 📸 界面与交互展示（适配移动端浏览）
 
 <p align="center">
-  <img src="docs/images/v2.0-home.png" alt="星落首页与活体小星" width="250"/>&nbsp;
-  <img src="docs/images/v2.0-drawer.png" alt="星落工具箱抽屉" width="250"/>&nbsp;
+  <img src="docs/images/v2.1-home.png" alt="v2.1 首页与活体小星" width="250"/>&nbsp;
+  <img src="docs/images/v2.1-picker.png" alt="全清晰度与格式自选" width="250"/>&nbsp;
+  <img src="docs/images/v2.1-drawer.png" alt="左滑拉出工具箱抽屉" width="250"/>&nbsp;
   <img src="docs/images/v2.0-doctor.png" alt="网络与 VPN 诊断" width="250"/>
 </p>
 <p align="center">
   <img src="docs/images/v2.0-collection.png" alt="收藏袋与 16 周热力图" width="250"/>&nbsp;
   <img src="docs/images/v2.0-taste-card.png" alt="趣味偏好画像" width="250"/>&nbsp;
   <img src="docs/images/v2.0-accounts.png" alt="账号通行证中心" width="250"/>&nbsp;
-  <img src="docs/images/v2.0-settings.png" alt="偏好设置与安装指南" width="250"/>
+  <img src="docs/images/v2.0-settings.png" alt="小小偏好与设置" width="250"/>
 </p>
 
-- **首页与交互伴侣**：支持长按摸头动效、输入焦点跟随与一键清空覆盖粘贴；
-- **工具箱抽屉 & 网络诊断**：集成账号通行证中心、国内外节点并行探测、并发设置、浏览器扩展联动与纯 Java 磁力/种子下载；
-- **收藏袋与 16 周热力图**：展示真实 `ffprobe` 级像素分辨率、文件体积、关键词搜索筛选，以及 24h 活跃偏好画像。
+- **v2.1 首页 & 全清晰度自选**：768px 高清重绘小星伴侣、粘贴并解析，弹窗列出全部分辨率/编码/FPS/预估大小，拒绝盲下；
+- **左滑抽屉 & 工具箱**：从左侧向右轻滑即可平滑拉出抽屉，集成高清矢量图标、账号通行证、国内外网络诊断、并发与纯 Java 磁力下载；
+- **收藏袋与 16 周热力图**：展示真实像素分辨率、文件体积、关键词搜索筛选与 24h 活跃偏好画像。
 
 ---
 
-## ✨ v2.0.0 核心新特性（重点修复与扩展）
+## ✨ v2.1.0 核心新特性与优化
+
+### 1. 全清晰度自选 · 抖音 1080p+ 修复 · 告别盲下
+- **下载前自选清晰度弹窗 (`QualityPickerSheet`)**：默认先抓取 **全部可用分辨率与格式列表**（4K / 1080p60 / 1080p / 720p / 480p / 纯音频），标明实际像素宽高、编码（HEVC / H.264 / AV1）、帧率与预估文件大小，由你点选后直接起速下载，零二次重复解析；也可随时在「小小偏好」一键切回自动下载。
+- **抖音 1080p+ 登录态优先与多码率列表解析**：修复此前即便已登录抖音、仍优先命中仅返回 720p 的移动端分享页的问题；现优先带着本地 `www.douyin.com` Cookie 请求桌面详情接口与桌面页面，完整列出多档 `bit_rate`（含 1080p HEVC / H.264），并在访客仅见 ≤720p 时提供「1080p · 原画尝试」与行内快速登录提示。
+- **B站 / 快手 / 小红书 / YouTube / X / TikTok / Vimeo / PeerTube** 全部接入 `MediaVariant` 统一清晰度列表与体积估算。
+
+### 2. 手势体验、高清图标与 0.80 MB 极限瘦身
+- **左滑手势呼出工具箱抽屉**：在首页左侧区域向右轻滑即可跟手拉开「星落工具箱」抽屉，自动避让横滑平台标签与输入框选字；向左滑合上抽屉，底部弹窗亦支持向下轻拉关闭。
+- **重绘高清自适应图标与 768px 活体小星**：重新设计矢量自适应启动图标（星空渐变底 + 暖金星标 + 纯白下载箭头，支持 Android 13+ 单色主题）；修复 `Ui.Icon` 内边距裁剪问题，统一锐利描边；清理 869 KB 冗余 PNG，重构 `768×768` 高清三态小星 WebP。
+- **R8 代码与资源极限压缩**：安装包从 `4.45 MB` 缩小至 **`0.80 MB`（`837,117` 字节）**，同时在 App 内更新弹窗内置 Markdown 净化排版器，再无杂乱原始符号。
 
 ### 1. 针对 [Issue #1](https://github.com/wohuishuo/xingluo/issues/1) 社区反馈的逐项修复
 - **输入框有内容也能顺手粘贴**：新增输入栏右侧一键清空 `✕` 与 **「粘贴新链接」** 覆盖粘贴，并在「小小偏好」支持回到首页自动探测剪贴板新链接。
@@ -93,13 +104,13 @@
 
 ### 当前版本真实验证清单（Transparency Report）
 - **真机 / Android 16 模拟器 (`emulator-5560`) 实测通过**：
-  - `v1.2.0` -> `v2.0.0` 同签名覆盖安装与权限状态升级。
-  - `SmokeInstrumentation` 16 项 UI 与服务冒烟测试全部通过 (`OK`)。
-  - **抖音真机实下**：公开视频下载保存 `4,076,253` 字节，`h264 720×1280` + `aac`（19.74s），`ffmpeg` 全帧解码零错误。
-  - **B站真机实下**：`b23.tv` 短链还原 + 实下保存 `5,930,435` 字节，`hevc 852×480` + `aac`（62.08s），`ffmpeg` 全帧解码零错误；同时加入 `try_look=1` 以在公开可试看条件下争取 720p。
+  - `v2.0.0` -> `R8 v2.1.0` 同签名覆盖安装与权限状态升级。
+  - `SmokeInstrumentation` 16 项 UI 与服务冒烟测试全部通过 (`OK (16 checks)`)。
+  - **R8 正式包交互实测**：左滑打开工具箱抽屉正常；`xingluo://download?url=...` 准确弹出 `QualityPickerSheet` 全清晰度列表（不会未确认就自动下载），点选确认后直接由 `DownloadService` 完整保存 `5,930,435` 字节 MP4。
+  - **抖音真机实下**：公开视频下载保存 `4,076,253` 字节，`h264 720×1280` + `aac`（19.74s），`ffmpeg` 全帧解码零错误；v2.1.0 已在解析与单测层修复登录后桌面 1080p+ 多码率流识别。
   - **网络/VPN 诊断实测**：Wi-Fi 环境下国内 3/3 节点连通（`2045–2865 ms`），海外精准识别 GitHub/PeerTube 可达与 YouTube/Pixiv 超时阻断。
-- **84 项 JUnit 单元测试 + 本地 `MiniHttpServer` 全通**：
-  - 覆盖 `SegmentedDownloader`、`HlsDownloader` (AES-128)、`TsToMp4Muxer`、`LiveRecorder`、`Bencode`/`TorrentMeta`/`TorrentDownloader`（BT + WebSeed），以及 B站/抖音/快手/小红书/Pixiv/Global/AI/网盘/诊断/更新/统计全解析逻辑（注：部分需要账号或地区代理的站点如 Pixiv 登录态、海外平台高清流、网盘分享链已在构造与协议层完整覆盖单测与离线夹具，真实线上风控变化请配合账号中心与反馈随时迭代）。
+- **86 项 JUnit 单元测试 + 本地 `MiniHttpServer` 全通**：
+  - 覆盖 `SegmentedDownloader`、`HlsDownloader` (AES-128)、`TsToMp4Muxer`、`LiveRecorder`、`Bencode`/`TorrentMeta`/`TorrentDownloader`（BT + WebSeed），以及 B站/抖音多清晰度/快手/小红书/Pixiv/Global/AI/网盘/诊断/更新 Markdown 净化/统计全解析逻辑。
 
 ---
 
@@ -123,8 +134,8 @@ flowchart LR
 
 ## 📱 安装与国产手机（鸿蒙 / 小米 / OPPO / vivo）防拦截指南
 
-1. 前往 [**GitHub Releases**](https://github.com/wohuishuo/xingluo/releases/latest) 下载 `Xingluo-2.0.0.apk`（支持 SHA-256 校验，文件列表同时提供 `Xingluo-2.0.0-SHA256SUMS.txt`）。
-2. 如手机上已有旧版星落 v1.x，**直接安装即可无缝保留数据覆盖升级**（v2.0.0 使用同一签名证书，SHA-256 指纹为 `a1c38981a0945d9e0904b37d314797750d6237c450a19087ed4587bdf6c64d67`）。
+1. 前往 [**GitHub Releases**](https://github.com/wohuishuo/xingluo/releases/latest) 下载 `Xingluo-2.1.0.apk`（仅 `0.80 MB / 837 KB`，文件列表同时提供 `Xingluo-2.1.0-SHA256SUMS.txt`）。
+2. 如手机上已有旧版星落 v1.x 或 v2.0.0，**直接安装即可无缝保留数据覆盖升级**（v2.1.0 使用同一签名证书，SHA-256 指纹为 `a1c38981a0945d9e0904b37d314797750d6237c450a19087ed4587bdf6c64d67`）。
 3. 遇到国产系统“未知来源 / 纯净模式”提示时，可在 App 内 **「小小偏好 → 国产手机安装指南」** 或按以下方式放行：
    - **华为 HarmonyOS**：设置 → 系统和更新 → 纯净模式 → 如仍弹出风险提示，点击「了解风险」后「仍要安装」。
    - **小米 HyperOS / MIUI**：安装弹窗顶部点击「继续安装」或于手机管家中点击「单次授权安装」。
@@ -134,7 +145,7 @@ flowchart LR
 
 ## 🌐 手机浏览器插件联动
 
-不想反复复制粘贴？前往 Releases 下载 `Xingluo-2.0.0-browser-extension.zip` 或查看 [browser-extension/README.md](browser-extension/README.md)：
+不想反复复制粘贴？前往 Releases 下载 `Xingluo-2.1.0-browser-extension.zip` 或查看 [browser-extension/README.md](browser-extension/README.md)：
 - **Firefox Android / Kiwi Browser / Yandex**：加载临时/打包 MV3 扩展，网页右上角及弹出面板一键把当前页面或媒体链接送进星落下载。
 - **Via / X浏览器 / Lemur + 油猴**：安装 [browser-extension/xingluo-bridge.user.js](browser-extension/xingluo-bridge.user.js)，在任何视频页或画师页点击左下角紫色 **「★ 星落」** 悬浮球，或选中一段包含口令的文字直接发送到 App。
 
@@ -142,10 +153,10 @@ flowchart LR
 
 ## 🛠️ 本地构建与开发
 
-环境要求：**JDK 17+**、**Android SDK (`compileSdk 35`, `minSdk 28`)**（无需安装 Python/NDK）。
+环境要求：**JDK 17+**、**Android SDK (`compileSdk 37`, `targetSdk 35`, `minSdk 28`)**（无需安装 Python/NDK）。
 
 ```bash
-# 运行全部 84 项单元测试（本地 MiniHttpServer 无外网依赖）
+# 运行全部 86 项单元测试（本地 MiniHttpServer 无外网依赖）
 ./gradlew :app:testDebugUnitTest
 
 # 执行 Lint 检查与调试构建
@@ -159,7 +170,7 @@ storePassword=YOUR_PASSWORD
 keyAlias=xingluo
 keyPassword=YOUR_PASSWORD
 ```
-更多开放参考与洁净室致谢请见 [docs/OPEN_SOURCE_REFERENCES.md](docs/OPEN_SOURCE_REFERENCES.md)，版本详细变更见 [docs/release-2.0.0.md](docs/release-2.0.0.md)。
+更多开放参考与洁净室致谢请见 [docs/OPEN_SOURCE_REFERENCES.md](docs/OPEN_SOURCE_REFERENCES.md)，版本详细变更见 [docs/release-2.1.0.md](docs/release-2.1.0.md)。
 
 ---
 

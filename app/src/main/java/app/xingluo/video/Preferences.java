@@ -66,6 +66,9 @@ public final class Preferences {
     public boolean autoClipboard() { return prefs.getBoolean("autoClipboard", true); }
     public void autoClipboard(boolean v) { prefs.edit().putBoolean("autoClipboard", v).apply(); }
 
+    public boolean askQualityBeforeDownload() { return prefs.getBoolean("askQualityBeforeDownload", true); }
+    public void askQualityBeforeDownload(boolean v) { prefs.edit().putBoolean("askQualityBeforeDownload", v).apply(); }
+
     public boolean autoResume() { return prefs.getBoolean("autoResume", true); }
     public void autoResume(boolean v) { prefs.edit().putBoolean("autoResume", v).apply(); }
 

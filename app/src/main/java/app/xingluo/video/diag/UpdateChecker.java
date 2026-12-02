@@ -235,6 +235,58 @@ public final class UpdateChecker {
         return tail.trim();
     }
 
+    /** Strips Markdown syntax into clean, human-readable text for native Android UI display. */
+    public static String formatNotesForApp(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String[] lines = raw.replace("\r\n", "\n").replace('\r', '\n').split("\n");
+        StringBuilder out = new StringBuilder();
+        boolean lastBlank = true;
+        for (String line : lines) {
+            String s = line.trim();
+            if (s.isEmpty()) {
+                if (!lastBlank && out.length() > 0) {
+                    out.append('\n');
+                    lastBlank = true;
+                }
+                continue;
+            }
+            if (s.matches("^[-*_]{3,}$")) continue;
+            if (s.startsWith(">")) {
+                s = s.replaceFirst("^>+\\s*", "").trim();
+            }
+            if (s.startsWith("#")) {
+                s = s.replaceFirst("^#+\\s*", "").trim();
+                s = cleanInlineMarkdown(s);
+                if (!s.isEmpty()) {
+                    if (out.length() > 0 && !lastBlank) out.append('\n');
+                    out.append("【").append(s).append("】\n");
+                    lastBlank = false;
+                }
+                continue;
+            }
+            if (s.startsWith("- ") || s.startsWith("* ")) {
+                s = "• " + s.substring(2).trim();
+            }
+            s = cleanInlineMarkdown(s);
+            if (!s.isEmpty()) {
+                out.append(s).append('\n');
+                lastBlank = false;
+            }
+        }
+        return out.toString().trim();
+    }
+
+    private static String cleanInlineMarkdown(String s) {
+        if (s == null || s.isEmpty()) return "";
+        String res = s.replaceAll("\\[([^\\]]+)]\\([^)]+\\)", "$1");
+        res = res.replaceAll("\\*\\*([^*]+)\\*\\*", "$1");
+        res = res.replaceAll("__([^_]+)__", "$1");
+        res = res.replaceAll("`([^`]+)`", "$1");
+        res = res.replaceAll("(?<![\\w*])\\*([^*\\n]+)\\*(?![\\w*])", "$1");
+        res = res.replace("**", "").replace("`", "");
+        return res.trim();
+    }
+
     /**
      * Semantic version comparison returning true iff remoteTag is strictly newer than localVersion.
      * Supports leading 'v'/'V', multi-digit numbers, uneven segment counts, and pre-release tags (-beta.1).

@@ -26,7 +26,7 @@ import java.util.*;
 import static app.xingluo.video.ui.StarTheme.*;
 
 public final class MainActivity extends Activity {
-    private static final String APP_VERSION = "2.0.0";
+    private static final String APP_VERSION = "2.1.0";
 
     private FrameLayout rootFrame;
     private LinearLayout shell, body, bottomBar, taskList, navRow;
@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
     }
 
     private void buildShell() {
-        rootFrame = new FrameLayout(this);
+        rootFrame = new SwipeDrawerRoot(this);
         rootFrame.setBackgroundColor(BG);
 
         shell = column(this);
@@ -236,6 +236,108 @@ public final class MainActivity extends Activity {
 
         setContentView(rootFrame);
         renderTab();
+    }
+
+    /** Edge & left-half swipe gesture container that smoothly opens/closes StarDrawer without blocking horizontal scrollers. */
+    private final class SwipeDrawerRoot extends FrameLayout {
+        private final int touchSlop;
+        private VelocityTracker tracker;
+        private float downX, downY;
+        private boolean dragging;
+        private boolean startOpen;
+
+        SwipeDrawerRoot(Context c) {
+            super(c);
+            this.touchSlop = ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        private boolean canChildScrollHorizontally(View v, float x, float y, int direction) {
+            if (v instanceof ViewGroup vg) {
+                for (int i = vg.getChildCount() - 1; i >= 0; i--) {
+                    View child = vg.getChildAt(i);
+                    if (child.getVisibility() != View.VISIBLE) continue;
+                    int[] loc = new int[2];
+                    child.getLocationOnScreen(loc);
+                    int sx = loc[0], sy = loc[1];
+                    // Fallback to local hit if not laid out on screen cleanly
+                    float cx = x - child.getLeft() + vg.getScrollX();
+                    float cy = y - child.getTop() + vg.getScrollY();
+                    if (cx >= 0 && cx < child.getWidth() && cy >= 0 && cy < child.getHeight()) {
+                        if (child.canScrollHorizontally(direction) || canChildScrollHorizontally(child, cx, cy, direction)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return v.canScrollHorizontally(direction);
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (drawer == null) return false;
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN -> {
+                    dragging = false;
+                    downX = ev.getX();
+                    downY = ev.getY();
+                    startOpen = drawer.isOpen();
+                    if (tracker != null) tracker.recycle();
+                    tracker = VelocityTracker.obtain();
+                    tracker.addMovement(ev);
+                }
+                case MotionEvent.ACTION_MOVE -> {
+                    if (tracker != null) tracker.addMovement(ev);
+                    float dx = ev.getX() - downX;
+                    float dy = ev.getY() - downY;
+                    if (startOpen) {
+                        if (dx < -touchSlop && Math.abs(dx) > Math.abs(dy) * 1.4f) {
+                            dragging = true;
+                            drawer.beginDrag(getContext());
+                            return true;
+                        }
+                    } else if (downX < getWidth() * 0.45f) {
+                        if (dx > touchSlop * 1.35f && dx > Math.abs(dy) * 1.5f
+                                && !canChildScrollHorizontally(this, downX, downY, -1)) {
+                            dragging = true;
+                            drawer.beginDrag(getContext());
+                            return true;
+                        }
+                    }
+                }
+                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    dragging = false;
+                    if (tracker != null) {
+                        tracker.recycle();
+                        tracker = null;
+                    }
+                }
+            }
+            return false;
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent ev) {
+            if (drawer == null) return false;
+            if (tracker == null) tracker = VelocityTracker.obtain();
+            tracker.addMovement(ev);
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE -> {
+                    float dx = ev.getX() - downX;
+                    float width = Math.max(1f, drawer.drawerWidth());
+                    float progress = startOpen ? (1f + dx / width) : (dx / width);
+                    drawer.dragTo(progress);
+                    return true;
+                }
+                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    tracker.computeCurrentVelocity(1000);
+                    float vx = tracker.getXVelocity();
+                    tracker.recycle();
+                    tracker = null;
+                    dragging = false;
+                    drawer.endDrag(vx);
+                    return true;
+                }
+            }
+            return dragging || super.onTouchEvent(ev);
+        }
     }
 
     private void buildBottomBar() {
@@ -509,7 +611,10 @@ public final class MainActivity extends Activity {
         gap(card, 12);
 
         LinearLayout btnRow = row(this);
-        primarySubmitBtn = primaryButton(this, draft.isBlank() ? "粘贴并下载" : "开始下载", this::handlePrimarySubmit);
+        boolean pickQuality = prefs.askQualityBeforeDownload();
+        primarySubmitBtn = primaryButton(this,
+                draft.isBlank() ? (pickQuality ? "粘贴并解析" : "粘贴并下载") : (pickQuality ? "解析清晰度" : "开始下载"),
+                this::handlePrimarySubmit);
         btnRow.addView(primarySubmitBtn, new LinearLayout.LayoutParams(0, dp(this, 46), 1));
 
         pasteAltBtn = secondaryButton(this, "粘贴新链接", this::pasteFreshFromClipboard);
@@ -525,8 +630,9 @@ public final class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable s) {
                 String txt = s.toString();
                 boolean has = !txt.isBlank();
+                boolean askQ = new Preferences(MainActivity.this).askQualityBeforeDownload();
                 if (clearInputBtn != null) clearInputBtn.setVisibility(has ? View.VISIBLE : View.GONE);
-                if (primarySubmitBtn != null) primarySubmitBtn.setText(has ? "开始下载" : "粘贴并下载");
+                if (primarySubmitBtn != null) primarySubmitBtn.setText(has ? (askQ ? "解析清晰度" : "开始下载") : (askQ ? "粘贴并解析" : "粘贴并下载"));
                 if (pasteAltBtn != null) pasteAltBtn.setVisibility(has ? View.VISIBLE : View.GONE);
                 if (heroMascot != null) heroMascot.lookAtInput(txt);
             }
@@ -870,11 +976,35 @@ public final class MainActivity extends Activity {
     private void submit(String raw) {
         try {
             String url = LinkInput.extract(raw);
-            requestStorageAndNotifications();
-            DownloadService.submit(this, raw.contains("提取码") || raw.contains("pwd") ? raw : url);
+            Preferences prefs = new Preferences(this);
+            String submitInput = (raw.contains("提取码") || raw.contains("pwd")) ? raw : url;
+            String low = url.toLowerCase(Locale.ROOT);
+            boolean directDownload = LinkInput.isMagnet(url) || low.contains(".torrent")
+                    || low.matches(".*\\.(mp4|m4a|mp3|mkv|webm)(?:[?#].*)?");
+
             InputMethodManager imm = getSystemService(InputMethodManager.class);
             if (imm != null && rootFrame != null) imm.hideSoftInputFromWindow(rootFrame.getWindowToken(), 0);
             if (input != null) input.clearFocus();
+
+            if (prefs.askQualityBeforeDownload() && !directDownload) {
+                QualityPickerSheet.show(this, raw, new QualityPickerSheet.Callbacks() {
+                    @Override public void onConfirmDownload(String confirmedInput, app.xingluo.video.model.MediaBundle chosenBundle) {
+                        requestStorageAndNotifications();
+                        DownloadService.submitResolved(MainActivity.this, confirmedInput, chosenBundle);
+                        showTasksAfterSubmit();
+                    }
+                    @Override public void onOpenAccountLogin() {
+                        AccountCenterSheet.show(MainActivity.this, MainActivity.this::renderTab);
+                    }
+                    @Override public void onDismissed() {
+                        lastSubmitted = "";
+                    }
+                });
+                return;
+            }
+
+            requestStorageAndNotifications();
+            DownloadService.submit(this, submitInput);
             showTasksAfterSubmit();
         } catch (Exception e) {
             toast(e.getMessage() == null ? "暂时无法开始下载" : e.getMessage());
@@ -933,6 +1063,11 @@ public final class MainActivity extends Activity {
         Preferences prefs = new Preferences(this);
 
         preference("画质与编码偏好", prefs.quality() + "p · " + (prefs.preferHevc() ? "HEVC 优先" : "H.264 兼容") + (prefs.audioOnly() ? " · 仅音频" : ""), "play", this::chooseQualitySheet);
+        preference("下载前先选清晰度", prefs.askQualityBeforeDownload() ? "解析出全部分辨率列表，由你点选下载（推荐）" : "跳过弹窗，直接按首选清晰度自动下载", "download", () -> {
+            prefs.askQualityBeforeDownload(!prefs.askQualityBeforeDownload());
+            renderTab();
+            toast(prefs.askQualityBeforeDownload() ? "已开启：下载前自选清晰度" : "已切换：按偏好自动下载");
+        });
         preference("保存位置", prefs.locationLabel(), "bag", this::chooseDestinationSheet);
         preference("多引擎速度与并发", "同时 " + prefs.maxConcurrentTasks() + " 个任务 · 单任务 " + prefs.threadsPerTask() + " 线程加速" + (prefs.autoResume() ? " · 断点续传" : ""), "bolt", this::showEngineSheet);
         preference("剪贴板自动识别", prefs.autoClipboard() ? "回到首页时自动探测新链接" : "已关闭自动探测", "paste", () -> {
